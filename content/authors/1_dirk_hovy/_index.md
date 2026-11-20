@@ -62,7 +62,7 @@ I am a Professor in the [Computing Sciences Department of Bocconi University](ht
 I am also the scientific director of the [Data and Marketing Insights](www.dmi.unibocconi.eu/) research unit and the current dean for Digital Transformation and AI.
 
 I am interested in **what computers can tell us about language and what language can tell us about society, and lately, what society can tell us about computers**. Specifically, I study
-1. **computational sociolinguistics and socially aware NLP**, how [demographic](https://aclanthology.org/2021.naacl-main.49/) and [socioeconomic](https://aclanthology.org/2025.acl-long.914/) factors shape language use and human–AI interaction;
+1. **computational sociolinguistics and socially aware NLP**, how [demographic](https://aclanthology.org/2021.naacl-main.49/) and [socioeconomic](https://aclanthology.org/2025.acl-long.914/) factors shape [language use](https://aclanthology.org/D18-1469/) and human–AI interaction;
 2. **subjective human label variation**, treating [annotator disagreement](https://aclanthology.org/N13-1132/) as [meaningful signal](https://aclanthology.org/2021.naacl-main.204/) rather than [noise](https://aclanthology.org/2025.acl-long.104/);
 3. **ethics, bias, and AI safety**, from [social impact](https://aclanthology.org/P16-2096/) to measuring [bias](https://compass.onlinelibrary.wiley.com/doi/10.1111/lnc3.12432) and [exaggerated safety behaviors](https://aclanthology.org/2024.naacl-long.301/); and
 4. **evaluation**, how [LLMs](https://arxiv.org/abs/2509.08825) and their [evaluations](https://neurips.cc/virtual/2026/loc/sydney/poster/152085) affect [scientific validity](https://icml.cc/virtual/2026/poster/67247).
