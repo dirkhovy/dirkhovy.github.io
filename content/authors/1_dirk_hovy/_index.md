@@ -61,7 +61,7 @@ Welcome!
 I am a Professor in the [Computing Sciences Department of Bocconi University](https://cs.unibocconi.eu/) in Milan, where I lead the [MilaNLP](https://milanlproc.github.io/) lab together with [Debora Nozza](https://www.deboranozza.com).
 I am also the scientific director of the [Data and Marketing Insights](www.dmi.unibocconi.eu/) research unit and the current dean for Digital Transformation and AI.
 
-I am interested in **what computers can tell us about language and what language can tell us about society, and lately, what society can tell us about computers**. Specifically, I study
+I am interested in **what computers can tell us about language, what language can tell us about society, and what society can tell us about computers**. Specifically, I study
 1. **computational sociolinguistics and socially aware NLP**, how [demographic](https://aclanthology.org/2021.naacl-main.49/) and [socioeconomic](https://aclanthology.org/2025.acl-long.914/) factors shape [language use](https://aclanthology.org/D18-1469/) and human–AI interaction;
 2. **subjective human label variation**, treating [annotator disagreement](https://aclanthology.org/N13-1132/) as [meaningful signal](https://aclanthology.org/2021.naacl-main.204/) rather than [noise](https://aclanthology.org/2025.acl-long.104/);
 3. **ethics, bias, and AI safety**, from [social impact](https://aclanthology.org/P16-2096/) to measuring [bias](https://compass.onlinelibrary.wiley.com/doi/10.1111/lnc3.12432) and [exaggerated safety behaviors](https://aclanthology.org/2024.naacl-long.301/); and
@@ -74,8 +74,8 @@ I have authored over [150 articles on these topics](https://scholar.google.com/c
 ---
 
 I co-founded and organized several workshops (on [computational social science](https://sites.google.com/site/nlpandcss/), and [ethics in NLP](http://ethicsinnlp.com/)), was a local organizer for EMNLP 2017 and general chair for EMNLP 2025.
-I was awarded an ERC Starting Grant project 2020 for research on demographic bias in NLP.
-
-Outside of work, I enjoy cooking, [leather-crafting](https://www.dirkhovy.com/items/), and picking up heavy things to put them back down.
+I was awarded an [ERC Starting Grant project](https://www.dirkhovy.com/project/integrator/) 2020 for research on demographic bias in NLP.
 
 > ***If you are interested in working with me, please check the open positions on our [lab website](https://milanlproc.github.io/join/). Due to the increased volume, I can no longer reply to unsolicited emails about positions.***
+
+Outside of work, I enjoy cooking, [leather-crafting](https://www.dirkhovy.com/items/), and picking up heavy things to put them back down.
