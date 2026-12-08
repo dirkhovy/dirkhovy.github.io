@@ -18,7 +18,7 @@ Before we start, though, let's address the elephant in the room. Some people hav
 
 Scientific writing is a fundamental skill for researchers and academics. Whether you are authoring a research paper or drafting a grant proposal, writing is crucial for clear and effective communication. No scientific paper is just the results: A surprising amount of academic writing is also storytelling. You need to frame the results and make the reader care about them (anecdotally, I have seen rejected papers get accepted after improving just the writing).
 
-Good writing differentiates successful communication from misunderstandings. Even small things, like misplaced words or punctuation errors, can dramatically alter meaning. For example, consider the headline: "Rachael Ray finds inspiration in cooking her family and her dog." Poor dog...
+Good writing differentiates successful communication from misunderstandings. Even small things, like misplaced words or punctuation errors, can dramatically alter meaning. For example, consider the magazine headline: "Rachael Ray finds inspiration in cooking her family and her dog." Poor dog...
 Adding prepositions like "with" and "for," or simply using commas, can prevent such unfortunate interpretations. Clear writing helps avoid confusion.
 
 Many review forms specifically ask how readable a submission is. That might seem like a formality, but getting a low score here will likely obfuscate any strengths of your work in other areas.
@@ -31,7 +31,7 @@ With that in mind, we should tailor our writing to fit our audience: a scientifi
 
 For any audience, though, make sure to reduce their cognitive load: Suspense is great in fiction, but in academic writing, spoilers are completely okay. Do not leave readers guessing what the paper is about; tell them upfront. Keeping track of 5 different scenarios that a research paper could evolve into is taxing even for experts. Save them the trouble and let them focus on the content.
 
-I have often heard the advice not to make your audience feel dumb. Most people, myself included, understand that to mean not to oversimplify matters. However, that is probably not correct. I have never seen an audience dislike a paper just becasue it explained a complex matter simply: Nobody feels dumb if they understand what's going on in a paper. What *does* make people feel dumb is if they don't get what the paper is about. In a few cases, that might be due to their limited knowledge. In the overwhelming majority of cases, though, it's due to bad writing.
+I have often heard the advice not to make your audience feel dumb. Most people, myself included, understand that to mean not to oversimplify matters. However, that is probably not correct. I have never seen an audience dislike a paper just because it explained a complex matter simply: Nobody feels dumb if they understand what's going on in a paper. What *does* make people feel dumb is if they don't get what the paper is about. In a few cases, that might be due to their limited knowledge. In the overwhelming majority of cases, though, it's due to bad writing.
 
 > "'All you have to do is write one true sentence. Write the truest sentence that you know.' So finally I would write one true sentence, and then go on from there. It was easy then because there was always one true sentence that I knew or had seen or had heard someone say."
 >
@@ -39,7 +39,7 @@ I have often heard the advice not to make your audience feel dumb. Most people, 
 
 We often think of writing as an artistic expression that requires some sort of innate talent. And while great fiction writers certainly bring their own style to the table, even they will readily admit that good writing is mainly one thing: practice. (Case in point: despite his adventurous lifestyle, Hemingway slavishly followed a daily writing routine and rewrote often.) The good news is that means nobody is automagically good at it. It also means anyone can learn it. Even if English is not your native language, you can craft good scientific texts by following some simple rules of thumb and practicing them until they become second nature. They might not win a Pulitzer Prize, but they will get your message across and keep your readers engaged. All it takes is some simple rules, repeated improvements, and lots of practice.
 
-I have been writing almost daily for about 25 years. I have published over 150 articles, two textbooks, and have a forthcoming trade book. I like writing. And yet, the first draft I write is still gonna be dogwater. I have accepted that and now try to get it out of the way as soon as possible. It's better to have a mediocre first draft you can improve than wait forever for the perfect inspiration. And with a few basic guidelines in mind, you can make that first draft at least a good starting point.
+I have been writing almost daily for about 25 years. I have published over 150 articles, [two](https://www.cambridge.org/core/elements/abs/text-analysis-in-python-for-social-scientists/BFAB0A3604C7E29F6198EA2F7941DFF3) [textbooks](https://www.cambridge.org/core/books/text-analysis-in-python-for-social-scientists/54B82AEA3FB586919A2265E6799ACB11), and have a forthcoming trade book on AI [("Not Like Us. Why AI Isn't as Human as We Think (and Why That's a Good Thing)")](https://mitpress.mit.edu/9780262059190/not-like-us/). I like writing. And yet, the first draft I write is still gonna be dogwater. I have accepted that and now try to get it out of the way as soon as possible. It's better to have a mediocre first draft you can improve than wait forever for the perfect inspiration. And with a few basic guidelines in mind, you can make that first draft at least a good starting point.
 
 ### Rules of Thumb
 
@@ -151,7 +151,7 @@ Make a compelling case for your idea's impact and benefits. Ideally, the grant t
 - a gap between where we are now and where we could be
 - a limitation of current knowledge or way of doing things holding us back
 
-All this is similar to the "pain" we have seen in Abstract writing. I have heard this called the "unrejectionable ": what major issue do the funders allow to continue by not funding your proposal?
+All this is similar to the "pain" we have seen in Abstract writing. I have heard this called the "unrejectionable:" what major issue do the funders allow to continue by not funding your proposal?
 
 In contrast, your grant project is an opportunity to:
 - advance our understanding or address a societal need
@@ -188,14 +188,14 @@ Some other "grant" words:
 Your grant officer should help you with the details, but you need to have the basics:
 - personnel (postdocs, PhDs, RAs, annotators)
 - teaching buyout/time costs
-- travel costs (flight, hotel, registration)
-- publication costs
+- travel costs (flight, hotel, conference registration)
+- publication costs (copy-editing, open access fees, etc.)
 - equipment (GPU servers, eye trackers, etc.)
 - data or annotation services (student annotators, MTurk, surveys, etc.)
 
-Account for all expenses, and make them make sense in the narrative. I.e., do not ask for something that is not justified by the project.
+Account for all expenses, and make them make sense in the narrative. I.e., do not ask for something that is not justified by the project, but do make sure you cost everything that is mentioned in your plan.
 
-Universities will also take a fixed percentage of *Overhead Costs*: think of this as a fee for using their facilities and support. It varies by university, from 30% to over 60%. Some grants explicitly include it, others do not. Be sure to check!
+Universities will also take a fixed percentage of *Overhead Costs*: think of this as a fee for using their facilities and support. It varies by university, from 30% to over 60%. Some grants explicitly cover these, others do not. Be sure to check!
 
 
 ### Common Mistakes
@@ -216,5 +216,5 @@ Both scientific papers and grant proposals should be clearly written to effectiv
 Beyond that, aim for clarity, structure, and persuasiveness. Use concise language and tailor your message to your audience for the best results. But most of all: start early, keep iterating on the draft, get lots of feedback, and have fun with it. Happy writing!
 
 ### Further Reading
-When I wrote my thesis, I discovered **A Manual for Writers of Research Papers, Theses, and Dissertations: Chicago Style for Students and Researchers** by Kate Turabian. I wish I had known about it earlier. It helped me a lot. Some parts can be safely ignored if you use modern typesetting and word processors (e.g., how to make tables or insert images), but the stylistic advice still stands.
+When I wrote my thesis, I discovered [**A Manual for Writers of Research Papers, Theses, and Dissertations**](https://press.uchicago.edu/ucp/books/book/chicago/M/bo271878438.html) by Kate Turabian. I wish I had known about it earlier. It helped me a lot. Some parts can be safely ignored if you use modern typesetting and word processors (e.g., how to make tables or insert images), but the stylistic advice still stands.
 Beyond that, I find any well-crafted written piece, like articles in *The New Yorker*, helpful to see how to draft better. Find a writer you like and see what they do to achieve their goals. It will help you get more comfortable and make your writing more compelling.
