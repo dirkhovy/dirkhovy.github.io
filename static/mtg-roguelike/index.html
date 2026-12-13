@@ -339,6 +339,8 @@ def _handle_api(path: str, body_json: str) -> str:
             res = _service.token_pass()
         elif path == "/api/token_auto":
             res = _service.token_auto()
+        elif path == "/api/recall_token":
+            res = _service.recall_token(body.get("token_id"))
         elif path == "/api/reroll":
             res = _service.reroll_combat()
         elif path == "/api/reset":
@@ -358,6 +360,7 @@ def _handle_api(path: str, body_json: str) -> str:
         const raw = handleApi(path, JSON.stringify(payload ?? {}));
         return JSON.parse(raw);
       };
+      window.__MTG_LEADERBOARD_CONFIG__ = bundle.leaderboardConfig || null;
 
       setStatus("Entering Planeswalker's Crucible...", false, 96);
 
