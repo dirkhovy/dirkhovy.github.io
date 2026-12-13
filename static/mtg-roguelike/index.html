@@ -317,6 +317,8 @@ def _handle_api(path: str, body_json: str) -> str:
             res = _service.channel_mana(body.get("color"))
         elif path == "/api/defend":
             res = _service.defend()
+        elif path == "/api/tap_ability":
+            res = _service.activate_tap_ability(body.get("target_enemy_id"))
         elif path == "/api/cast":
             res = _service.cast_spell(body["spell_name"], body.get("target_enemy_id"))
         elif path == "/api/pass_reaction":
