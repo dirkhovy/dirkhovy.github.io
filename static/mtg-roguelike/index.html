@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>MtG Roguelike — Planeswalker's Crucible</title>
+  <style id="gate-styles">
+    :root {
+      --bg: #0f0d17;
+      --panel: #191625;
+      --panel-alt: #221d33;
+      --border: #3c3457;
+      --border-hi: #675896;
+      --text: #f0ebf8;
+      --muted: #a197ba;
+      --gold: #f5c84c;
+      --red: #e84b4b;
+      --cyan: #5ce1e6;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #1d1730 0%, var(--bg) 68%);
+      color: var(--text);
+      font-family: "Menlo", "Monaco", "SF Mono", "Courier New", monospace;
+    }
+    .gate-wrap {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .gate-card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--panel);
+      border: 2px solid var(--border-hi);
+      border-radius: 8px;
+      padding: 26px 24px 22px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.72), 0 6px 0 #09070e;
+    }
+    .gate-badge {
+      display: inline-block;
+      background: var(--gold);
+      color: #161108;
+      font-weight: 900;
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 3px;
+      letter-spacing: 0.8px;
+      margin-bottom: 10px;
+    }
+    .gate-card h1 {
+      margin: 0 0 6px;
+      font-size: 20px;
+      color: var(--gold);
+      letter-spacing: 1px;
+      text-shadow: 2px 2px 0 #09070e;
+    }
+    .gate-sub {
+      margin: 0 0 18px;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+    .field {
+      margin-bottom: 12px;
+    }
+    .field label {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--cyan);
+      margin-bottom: 5px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .field input {
+      width: 100%;
+      background: #100d1a;
+      border: 2px solid var(--border);
+      border-radius: 5px;
+      padding: 10px 12px;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 14px;
+      outline: none;
+    }
+    .field input:focus {
+      border-color: var(--gold);
+    }
+    .gate-btn {
+      width: 100%;
+      margin-top: 6px;
+      font-family: inherit;
+      font-weight: 900;
+      font-size: 14px;
+      padding: 11px 16px;
+      border-radius: 5px;
+      border: 2px solid #fff0a8;
+      background: linear-gradient(180deg, #f8d466, #d69d26);
+      color: #191305;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #09070e;
+    }
+    .gate-btn:hover:not(:disabled) {
+      background: linear-gradient(180deg, #ffe285, #e3aa32);
+    }
+    .gate-btn:disabled {
+      opacity: 0.55;
+      cursor: wait;
+    }
+    .gate-status {
+      margin-top: 14px;
+      min-height: 18px;
+      font-size: 12px;
+      color: var(--cyan);
+      text-align: center;
+    }
+    .gate-status.error {
+      color: #ff8e99;
+    }
+    .gate-progress {
+      margin-top: 10px;
+      height: 8px;
+      background: #0d0b14;
+      border: 1px solid var(--border-hi);
+      border-radius: 4px;
+      overflow: hidden;
+      display: none;
+    }
+    .gate-progress.visible { display: block; }
+    .gate-progress-fill {
+      height: 100%;
+      width: 10%;
+      background: linear-gradient(90deg, #3b82f6, var(--cyan), var(--gold));
+      transition: width 0.25s ease;
+    }
+  </style>
+</head>
+<body>
+  <div id="gate-root" class="gate-wrap">
+    <form id="gate-form" class="gate-card" autocomplete="on">
+      <div class="gate-badge">RESTRICTED AREA</div>
+      <h1>MTG ROGUELIKE</h1>
+      <p class="gate-sub">Enter your Planeswalker credentials to decrypt and launch the Crucible.</p>
+      <div class="field">
+        <label for="gate-user">Username</label>
+        <input id="gate-user" name="username" type="text" autocomplete="username" required autofocus />
+      </div>
+      <div class="field">
+        <label for="gate-pass">Password</label>
+        <input id="gate-pass" name="password" type="password" autocomplete="current-password" required />
+      </div>
+      <button id="gate-submit" class="gate-btn" type="submit">UNLOCK &amp; ENTER CRUCIBLE</button>
+      <div id="gate-progress" class="gate-progress">
+        <div id="gate-progress-fill" class="gate-progress-fill"></div>
+      </div>
+      <div id="gate-status" class="gate-status"></div>
+    </form>
+  </div>
+
+  <script>
+  (() => {
+    "use strict";
+    const PYODIDE_INDEX = "https://cdn.jsdelivr.net/pyodide/v0.27.4/full/";
+    const SESSION_KEY = "mtg_roguelike_session_auth_v1";
+
+    const form = document.getElementById("gate-form");
+    const userInput = document.getElementById("gate-user");
+    const passInput = document.getElementById("gate-pass");
+    const submitBtn = document.getElementById("gate-submit");
+    const statusEl = document.getElementById("gate-status");
+    const progressEl = document.getElementById("gate-progress");
+    const progressFill = document.getElementById("gate-progress-fill");
+
+    let cachedVault = null;
+
+    function setStatus(msg, isError = false, pct = null) {
+      statusEl.textContent = msg;
+      statusEl.classList.toggle("error", isError);
+      if (pct !== null) {
+        progressEl.classList.add("visible");
+        progressFill.style.width = `${pct}%`;
+      } else if (isError) {
+        progressEl.classList.remove("visible");
+      }
+    }
+
+    function b64ToBytes(b64) {
+      const bin = atob(b64);
+      const out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out;
+    }
+
+    function concatBytes(...arrays) {
+      const total = arrays.reduce((acc, a) => acc + a.length, 0);
+      const out = new Uint8Array(total);
+      let off = 0;
+      for (const a of arrays) {
+        out.set(a, off);
+        off += a.length;
+      }
+      return out;
+    }
+
+    async function loadVault() {
+      if (cachedVault) return cachedVault;
+      const resp = await fetch("vault.json", { cache: "no-store" });
+      if (!resp.ok) throw new Error("Failed to load encrypted game vault.");
+      cachedVault = await resp.json();
+      return cachedVault;
+    }
+
+    async function decryptVault(vault, username, password) {
+      if (!window.crypto || !window.crypto.subtle) {
+        throw new Error("Web Crypto requires HTTPS or localhost.");
+      }
+      const enc = new TextEncoder();
+      const secret = enc.encode(`${username}\u001f${password}`);
+      const salt = b64ToBytes(vault.salt);
+      const iv = b64ToBytes(vault.iv);
+      const tag = b64ToBytes(vault.tag);
+      const ct = b64ToBytes(vault.ct);
+
+      const baseKey = await crypto.subtle.importKey("raw", secret, "PBKDF2", false, ["deriveBits"]);
+      const bits = await crypto.subtle.deriveBits(
+        { name: "PBKDF2", hash: "SHA-256", salt, iterations: vault.iter },
+        baseKey,
+        512
+      );
+      const keyBytes = new Uint8Array(bits);
+      const encKeyBytes = keyBytes.slice(0, 32);
+      const macKeyBytes = keyBytes.slice(32, 64);
+
+      const macKey = await crypto.subtle.importKey(
+        "raw",
+        macKeyBytes,
+        { name: "HMAC", hash: "SHA-256" },
+        false,
+        ["verify"]
+      );
+      const macInput = concatBytes(salt, iv, ct);
+      const valid = await crypto.subtle.verify("HMAC", macKey, tag, macInput);
+      if (!valid) {
+        throw new Error("Invalid username or password.");
+      }
+
+      const aesKey = await crypto.subtle.importKey("raw", encKeyBytes, "AES-CBC", false, ["decrypt"]);
+      const plainBuf = await crypto.subtle.decrypt({ name: "AES-CBC", iv }, aesKey, ct);
+      const jsonStr = new TextDecoder().decode(plainBuf);
+      return JSON.parse(jsonStr);
+    }
+
+    function loadScript(src) {
+      return new Promise((resolve, reject) => {
+        const s = document.createElement("script");
+        s.src = src;
+        s.onload = resolve;
+        s.onerror = () => reject(new Error(`Failed to load ${src}`));
+        document.head.appendChild(s);
+      });
+    }
+
+    async function bootGame(bundle) {
+      setStatus("Loading Python WebAssembly runtime (first load takes ~5s)...", false, 45);
+      await loadScript(`${PYODIDE_INDEX}pyodide.js`);
+      const pyodide = await window.loadPyodide({ indexURL: PYODIDE_INDEX });
+
+      setStatus("Mounting MtG Roguelike engine...", false, 78);
+      pyodide.FS.mkdirTree("/app/mtg_roguelike");
+      pyodide.FS.mkdirTree("/app/assets");
+      for (const [fname, content] of Object.entries(bundle.pyFiles)) {
+        pyodide.FS.writeFile(`/app/mtg_roguelike/${fname}`, content, { encoding: "utf8" });
+      }
+      pyodide.FS.writeFile("/app/assets/manifest.json", bundle.manifestJson, { encoding: "utf8" });
+
+      const pyBridge = `
+import json, sys
+if "/app" not in sys.path:
+    sys.path.insert(0, "/app")
+from mtg_roguelike.gui import GameGUIService
+
+_service = GameGUIService()
+
+def _rel_assets(obj):
+    if isinstance(obj, dict):
+        return {k: _rel_assets(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_rel_assets(v) for v in obj]
+    if isinstance(obj, str) and obj.startswith("/assets/"):
+        return "assets/" + obj[len("/assets/"):]
+    return obj
+
+def _handle_api(path: str, body_json: str) -> str:
+    try:
+        body = json.loads(body_json) if body_json else {}
+        if path == "/api/state":
+            res = _service.get_state()
+        elif path == "/api/draft":
+            res = _service.draft_card(body["index"])
+        elif path == "/api/start_combat":
+            res = _service.start_combat()
+        elif path == "/api/begin_battle":
+            res = _service.begin_battle()
+        elif path == "/api/mana_choice":
+            res = _service.choose_round_mana(body["color"])
+        elif path == "/api/attack":
+            res = _service.attack(body["enemy_id"])
+        elif path == "/api/trample":
+            res = _service.assign_trample(body["enemy_id"])
+        elif path == "/api/channel":
+            res = _service.channel_mana(body.get("color"))
+        elif path == "/api/defend":
+            res = _service.defend()
+        elif path == "/api/cast":
+            res = _service.cast_spell(body["spell_name"], body.get("target_enemy_id"))
+        elif path == "/api/pass_reaction":
+            res = _service.pass_reaction()
+        elif path == "/api/end_turn":
+            res = _service.end_turn()
+        elif path == "/api/reroll":
+            res = _service.reroll_combat()
+        elif path == "/api/reset":
+            res = _service.reset_run()
+        elif path == "/api/continue_endless":
+            res = _service.continue_endless()
+        else:
+            return json.dumps({"error": f"Unknown endpoint: {path}"})
+        return json.dumps(_rel_assets(res))
+    except Exception as exc:
+        return json.dumps({"error": str(exc)})
+`;
+      await pyodide.runPythonAsync(pyBridge);
+      const handleApi = pyodide.globals.get("_handle_api");
+
+      window.__MTG_STATIC_API__ = async (path, payload) => {
+        const raw = handleApi(path, JSON.stringify(payload ?? {}));
+        return JSON.parse(raw);
+      };
+
+      setStatus("Entering Planeswalker's Crucible...", false, 96);
+
+      // Inject full game stylesheet & replace login gate with game DOM
+      const styleTag = document.createElement("style");
+      styleTag.textContent = bundle.styleCss;
+      document.head.appendChild(styleTag);
+      const gateStyle = document.getElementById("gate-styles");
+      if (gateStyle) gateStyle.remove();
+
+      document.body.innerHTML = bundle.appHtml;
+
+      // Add a Lock button to the top bar so user can log out anytime
+      const topStats = document.querySelector(".top-stats");
+      if (topStats) {
+        const lockBtn = document.createElement("button");
+        lockBtn.className = "btn btn-ghost";
+        lockBtn.textContent = "Lock";
+        lockBtn.title = "Lock session and return to login screen";
+        lockBtn.addEventListener("click", () => {
+          sessionStorage.removeItem(SESSION_KEY);
+          window.location.reload();
+        });
+        topStats.appendChild(lockBtn);
+      }
+
+      // Execute SFX & Game GUI scripts
+      const sfxScript = document.createElement("script");
+      sfxScript.textContent = bundle.sfxJs;
+      document.body.appendChild(sfxScript);
+
+      const appScript = document.createElement("script");
+      appScript.textContent = bundle.appJs;
+      document.body.appendChild(appScript);
+    }
+
+    async function attemptUnlock(username, password, saveSession = true) {
+      submitBtn.disabled = true;
+      setStatus("Verifying credentials & decrypting vault...", false, 20);
+      try {
+        const vault = await loadVault();
+        const bundle = await decryptVault(vault, username, password);
+        if (saveSession) {
+          try {
+            sessionStorage.setItem(SESSION_KEY, JSON.stringify({ u: username, p: password }));
+          } catch (_) {}
+        }
+        await bootGame(bundle);
+      } catch (err) {
+        sessionStorage.removeItem(SESSION_KEY);
+        setStatus(err.message || "Unlock failed.", true);
+        submitBtn.disabled = false;
+        passInput.select();
+      }
+    }
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      attemptUnlock(userInput.value.trim(), passInput.value, true);
+    });
+
+    // Auto-unlock on reload within the same browser tab if already authenticated
+    try {
+      const saved = sessionStorage.getItem(SESSION_KEY);
+      if (saved) {
+        const creds = JSON.parse(saved);
+        if (creds && creds.u && creds.p) {
+          userInput.value = creds.u;
+          attemptUnlock(creds.u, creds.p, false);
+        }
+      }
+    } catch (_) {}
+  })();
+  </script>
+</body>
+</html>
