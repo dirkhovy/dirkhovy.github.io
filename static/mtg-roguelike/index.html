@@ -327,6 +327,14 @@ def _handle_api(path: str, body_json: str) -> str:
             res = _service.pass_reaction()
         elif path == "/api/end_turn":
             res = _service.end_turn()
+        elif path == "/api/token_attack":
+            res = _service.token_attack(body["enemy_id"])
+        elif path == "/api/token_defend":
+            res = _service.token_defend()
+        elif path == "/api/token_pass":
+            res = _service.token_pass()
+        elif path == "/api/token_auto":
+            res = _service.token_auto()
         elif path == "/api/reroll":
             res = _service.reroll_combat()
         elif path == "/api/reset":
