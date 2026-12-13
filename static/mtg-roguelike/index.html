@@ -302,7 +302,9 @@ def _handle_api(path: str, body_json: str) -> str:
         if path == "/api/state":
             res = _service.get_state()
         elif path == "/api/draft":
-            res = _service.draft_card(body["index"])
+            res = _service.draft_card(body["index"], body.get("player_name"))
+        elif path == "/api/set_player_name":
+            res = _service.set_player_name(body.get("name", ""))
         elif path == "/api/start_combat":
             res = _service.start_combat()
         elif path == "/api/begin_battle":
