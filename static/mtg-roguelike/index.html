@@ -316,10 +316,19 @@ def _handle_api(path: str, body_json: str) -> str:
         body = json.loads(body_json) if body_json else {}
         if path == "/api/state":
             res = _service.get_state()
+        elif path == "/api/configure_run":
+            res = _service.configure_run(
+                mode=body.get("mode", "solo"),
+                p1_name=body.get("p1_name", ""),
+                p2_name=body.get("p2_name", ""),
+                privacy_curtain=bool(body.get("privacy_curtain", False)),
+            )
         elif path == "/api/draft":
             res = _service.draft_card(body["index"], body.get("player_name"), body.get("replace_name"))
         elif path == "/api/set_player_name":
-            res = _service.set_player_name(body.get("name", ""))
+            res = _service.set_player_name(body.get("name", ""), body.get("player_id"))
+        elif path == "/api/pvp_draw":
+            res = _service.pvp_draw()
         elif path == "/api/start_combat":
             res = _service.start_combat()
         elif path == "/api/begin_battle":
