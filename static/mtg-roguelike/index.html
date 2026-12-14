@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow" />
+  <link rel="preconnect" href="https://cards.scryfall.io" crossorigin />
   <title>MtG Roguelike — Planeswalker's Crucible</title>
   <style id="gate-styles">
     :root {
@@ -139,6 +140,16 @@
       background: linear-gradient(90deg, #3b82f6, var(--cyan), var(--gold));
       transition: width 0.25s ease;
     }
+    .gate-disclaimer {
+      margin: 14px 0 0;
+      padding-top: 10px;
+      border-top: 1px solid rgba(103, 88, 150, 0.35);
+      font-size: 10px;
+      line-height: 1.45;
+      color: var(--muted);
+      text-align: center;
+      opacity: 0.85;
+    }
   </style>
 </head>
 <body>
@@ -160,6 +171,10 @@
         <div id="gate-progress-fill" class="gate-progress-fill"></div>
       </div>
       <div id="gate-status" class="gate-status"></div>
+      <p class="gate-disclaimer">
+        Unofficial non-commercial fan project. Not approved or endorsed by Wizards of the Coast.
+        Card names, text, and artwork are property of Wizards of the Coast LLC. &copy;Wizards of the Coast LLC.
+      </p>
     </form>
   </div>
 
