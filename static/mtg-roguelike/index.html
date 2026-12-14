@@ -371,6 +371,8 @@ def _handle_api(path: str, body_json: str) -> str:
             res = _service.reset_run()
         elif path == "/api/continue_endless":
             res = _service.continue_endless()
+        elif path == "/api/telemetry_report":
+            res = _service.get_telemetry_report(body.get("outcome"))
         else:
             return json.dumps({"error": f"Unknown endpoint: {path}"})
         return json.dumps(_rel_assets(res))
