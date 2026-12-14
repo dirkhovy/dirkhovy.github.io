@@ -2,15 +2,33 @@
 
     {{/* Note: MathJax config is loaded in site_head.html, not here, to avoid conflicts */}}
 
+    {{/* Only load imagesLoaded + Isotope on pages that render a filterable grid. */}}
+    {{ $needs_isotope := and .IsSection (eq .Section "publication") }}
+    {{ if or .IsHome (eq .Type "widget_page") }}
+      {{ $wp := "/home" }}
+      {{ if not .IsHome }}
+        {{ with .File }}{{ $wp = .Path }}{{ end }}
+      {{ end }}
+      {{ with site.GetPage $wp }}
+        {{ if gt (len (where (where (.Resources.ByType "page") ".Params.active" "!=" false) ".Params.widget" "in" (slice "portfolio" "projects"))) 0 }}
+          {{ $needs_isotope = true }}
+        {{ end }}
+      {{ end }}
+    {{ end }}
+
     {{/* Attempt to load local vendor JS, otherwise load from CDN. */}}
     {{ $js := site.Data.assets.js }}
     {{ if not ($scr.Get "use_cdn") }}
       <script src="{{ printf "/js/vendor/%s" ($scr.Get "vendor_js_filename") | relURL }}"></script>
     {{ else }}
       {{ if not .Params.disable_jquery }}{{ printf "<script src=\"%s\" integrity=\"%s\" crossorigin=\"anonymous\"></script>" (printf $js.jQuery.url $js.jQuery.version) $js.jQuery.sri | safeHTML }}{{ end }}
+      {{ if $needs_isotope }}
       {{ printf "<script src=\"%s\" integrity=\"%s\" crossorigin=\"anonymous\"></script>" (printf $js.imagesLoaded.url $js.imagesLoaded.version) $js.imagesLoaded.sri | safeHTML }}
       {{ printf "<script src=\"%s\" integrity=\"%s\" crossorigin=\"anonymous\"></script>" (printf $js.isotope.url $js.isotope.version) $js.isotope.sri | safeHTML }}
+      {{ end }}
+      {{ if or .Params.gallery .Params.fancybox }}
       {{ printf "<script src=\"%s\" integrity=\"%s\" crossorigin=\"anonymous\"></script>" (printf $js.fancybox.url $js.fancybox.version) $js.fancybox.sri | safeHTML }}
+      {{ end }}
 
       {{ if or .Params.diagram site.Params.diagram }}
         {{ printf "<script src=\"%s\" integrity=\"%s\" crossorigin=\"anonymous\" title=\"mermaid\"></script>" (printf $js.mermaid.url $js.mermaid.version) $js.mermaid.sri | safeHTML }}
@@ -22,11 +40,6 @@
         {{ range site.Params.highlight_languages }}
         <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/{{ $v }}/languages/{{ . }}.min.js"></script>
         {{ end }}
-      {{ end }}
-
-      {{/* LaTeX math rendering. */}}
-      {{ if or .Params.math site.Params.math }}
-      {{ printf "<script src=\"%s\" integrity=\"%s\" crossorigin=\"anonymous\" async></script>" (printf $js.mathJax.url $js.mathJax.version) $js.mathJax.sri | safeHTML }}
       {{ end }}
     {{ end }}
 

@@ -31,13 +31,14 @@ sharing_image = ""
 
 # Enable global source code highlighting? true/false
 # Documentation: https://sourcethemes.com/academic/docs/writing-markdown-latex/#highlighting-options
-highlight = true
+# Disabled globally (0 pages currently use code blocks); opt in per page with `highlight = true`.
+highlight = false
 highlight_languages = ["r", "css", "bash", "javascript", "markdown"]  # Add support for highlighting additional languages
 highlight_style = "paraiso-light"  # For supported styles, see https://cdnjs.com/libraries/highlight.js/
 
 # Enable global LaTeX math rendering?
-#   If false, you can enable it locally on a per page basis.
-math = true
+#   If false, you can enable it locally on a per page basis (`math = true`).
+math = false
 
 # Privacy pack
 #   Show a cookie consent message to visitors
