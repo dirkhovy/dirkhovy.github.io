@@ -345,11 +345,19 @@ def _handle_api(path: str, body_json: str) -> str:
             res = _service.defend()
         elif path == "/api/tap_ability":
             res = _service.activate_tap_ability(body.get("target_enemy_id"))
+        elif path == "/api/mana_ability":
+            res = _service.activate_mana_ability(body["ability_id"])
+        elif path == "/api/jitte":
+            res = _service.use_jitte(body["mode"], body.get("target_enemy_id"))
+        elif path == "/api/threaten":
+            res = _service.assign_threaten(body["enemy_id"])
         elif path == "/api/cast":
             res = _service.cast_spell(
                 body["spell_name"],
                 body.get("target_enemy_id"),
                 body.get("target_ally_id"),
+                body.get("x_value"),
+                body.get("second_target_id"),
             )
         elif path == "/api/pass_reaction":
             res = _service.pass_reaction()
