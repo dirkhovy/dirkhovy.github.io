@@ -351,6 +351,8 @@ def _handle_api(path: str, body_json: str) -> str:
             res = _service.use_jitte(body["mode"], body.get("target_enemy_id"))
         elif path == "/api/threaten":
             res = _service.assign_threaten(body["enemy_id"])
+        elif path == "/api/reflect":
+            res = _service.assign_reflect(body["enemy_id"])
         elif path == "/api/cast":
             res = _service.cast_spell(
                 body["spell_name"],
