@@ -323,6 +323,14 @@ def _handle_api(path: str, body_json: str) -> str:
                 p2_name=body.get("p2_name", ""),
                 privacy_curtain=bool(body.get("privacy_curtain", False)),
             )
+        elif path == "/api/online_action":
+            res = _service.dispatch_online_action(
+                str(body["path"]),
+                dict(body.get("body") or {}),
+                str(body["actor_id"]),
+            )
+        elif path == "/api/online_sync":
+            res = _service.get_online_states()
         elif path == "/api/draft":
             res = _service.draft_card(body["index"], body.get("player_name"), body.get("replace_name"))
         elif path == "/api/set_player_name":
