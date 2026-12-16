@@ -154,17 +154,17 @@
 </head>
 <body>
   <div id="gate-root" class="gate-wrap">
-    <form id="gate-form" class="gate-card" autocomplete="on">
+    <form id="gate-form" class="gate-card" method="post" action="javascript:void(0)" onsubmit="return false;" autocomplete="on">
       <div class="gate-badge">RESTRICTED AREA</div>
       <h1>MTG ROGUELIKE</h1>
       <p class="gate-sub">Enter your Planeswalker credentials to decrypt and launch the Crucible.</p>
       <div class="field">
         <label for="gate-user">Username</label>
-        <input id="gate-user" name="username" type="text" autocomplete="username" required autofocus />
+        <input id="gate-user" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required autofocus />
       </div>
       <div class="field">
         <label for="gate-pass">Password</label>
-        <input id="gate-pass" name="password" type="password" autocomplete="current-password" required />
+        <input id="gate-pass" type="password" autocomplete="current-password" required />
       </div>
       <button id="gate-submit" class="gate-btn" type="submit">UNLOCK &amp; ENTER CRUCIBLE</button>
       <div id="gate-progress" class="gate-progress">
@@ -177,6 +177,30 @@
       </p>
     </form>
   </div>
+
+  <script>
+  (function () {
+    // Pure-ES5 safety net: immediately scrub any query-string credentials & prevent native form navigation on legacy browsers.
+    try {
+      if (window.location && window.location.search && window.history && window.history.replaceState) {
+        window.history.replaceState(null, "", window.location.pathname + (window.location.hash || ""));
+      }
+    } catch (e) {}
+    var f = document.getElementById("gate-form");
+    if (f && f.addEventListener) {
+      f.addEventListener("submit", function (e) {
+        if (e && e.preventDefault) e.preventDefault();
+        if (!window.__MTG_GATE_READY__) {
+          var st = document.getElementById("gate-status");
+          if (st) {
+            st.textContent = "This browser / iPadOS version is too old to run this game (requires Safari / iPadOS 14.5+ or a modern browser).";
+            st.className = "gate-status error";
+          }
+        }
+      });
+    }
+  })();
+  </script>
 
   <script>
   (() => {
@@ -282,9 +306,21 @@
     }
 
     async function bootGame(bundle) {
+      if (typeof WebAssembly !== "object") {
+        throw new Error("This browser does not support WebAssembly (requires Safari / iPadOS 14.5+ or a modern browser).");
+      }
       setStatus("Loading Python WebAssembly runtime (first load takes ~5s)...", false, 45);
       await loadScript(`${PYODIDE_INDEX}pyodide.js`);
-      const pyodide = await window.loadPyodide({ indexURL: PYODIDE_INDEX });
+      if (typeof window.loadPyodide !== "function") {
+        throw new Error("This browser / iPadOS version is too old for the Python WebAssembly engine (requires Safari / iPadOS 14.5+ or a modern browser).");
+      }
+      let pyodide;
+      try {
+        pyodide = await window.loadPyodide({ indexURL: PYODIDE_INDEX });
+      } catch (wasmErr) {
+        const detail = wasmErr && wasmErr.message ? wasmErr.message : String(wasmErr);
+        throw new Error(`Python WebAssembly runtime failed to start (Safari / iPadOS 14.5+ required): ${detail}`);
+      }
 
       setStatus("Mounting MtG Roguelike engine...", false, 78);
       pyodide.FS.mkdirTree("/app/mtg_roguelike");
@@ -404,7 +440,7 @@ def _handle_api(path: str, body_json: str) -> str:
       const handleApi = pyodide.globals.get("_handle_api");
 
       window.__MTG_STATIC_API__ = async (path, payload) => {
-        const raw = handleApi(path, JSON.stringify(payload ?? {}));
+        const raw = handleApi(path, JSON.stringify(payload || {}));
         return JSON.parse(raw);
       };
       window.__MTG_LEADERBOARD_CONFIG__ = bundle.leaderboardConfig || null;
@@ -468,6 +504,7 @@ def _handle_api(path: str, body_json: str) -> str:
       e.preventDefault();
       attemptUnlock(userInput.value.trim(), passInput.value, true);
     });
+    window.__MTG_GATE_READY__ = true;
 
     // Auto-unlock on reload within the same browser tab if already authenticated
     try {
