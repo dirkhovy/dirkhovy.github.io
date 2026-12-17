@@ -409,6 +409,7 @@ def _handle_api(path: str, body_json: str) -> str:
                 body.get("mode_id"),
                 bool(body.get("kicked", False)),
                 bool(body.get("overloaded", False)),
+                body.get("target_enemy_ids"),
             )
         elif path == "/api/pass_reaction":
             res = _service.pass_reaction()
