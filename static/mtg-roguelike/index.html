@@ -388,7 +388,10 @@ def _handle_api(path: str, body_json: str) -> str:
         elif path == "/api/defend":
             res = _service.defend()
         elif path == "/api/tap_ability":
-            res = _service.activate_tap_ability(body.get("target_enemy_id"))
+            res = _service.activate_tap_ability(
+                body.get("target_enemy_id"),
+                body.get("target_ally_id"),
+            )
         elif path == "/api/mana_ability":
             res = _service.activate_mana_ability(body["ability_id"])
         elif path == "/api/jitte":
