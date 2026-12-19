@@ -374,7 +374,10 @@ def _handle_api(path: str, body_json: str) -> str:
         elif path == "/api/pvp_draw":
             res = _service.pvp_draw()
         elif path == "/api/start_combat":
-            res = _service.start_combat()
+            raw_choice = body.get("choice_index")
+            res = _service.start_combat(
+                choice_index=int(raw_choice) if raw_choice is not None else None
+            )
         elif path == "/api/begin_battle":
             res = _service.begin_battle()
         elif path == "/api/mana_choice":
