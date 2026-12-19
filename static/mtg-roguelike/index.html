@@ -180,10 +180,34 @@
 
   <script>
   (function () {
-    // Pure-ES5 safety net: immediately scrub any query-string credentials & prevent native form navigation on legacy browsers.
+    // Pure-ES5 safety net: immediately scrub any query-string credentials while preserving safe Online Room invite params (?join=CODE&mode=coop|pvp).
     try {
       if (window.location && window.location.search && window.history && window.history.replaceState) {
-        window.history.replaceState(null, "", window.location.pathname + (window.location.hash || ""));
+        var rawQs = window.location.search.slice(1);
+        var parts = rawQs ? rawQs.split("&") : [];
+        var kept = [];
+        for (var i = 0; i < parts.length; i++) {
+          var eq = parts[i].indexOf("=");
+          var rawK = eq >= 0 ? parts[i].slice(0, eq) : parts[i];
+          var rawV = eq >= 0 ? parts[i].slice(eq + 1) : "";
+          var k = "";
+          var v = "";
+          try {
+            k = decodeURIComponent(rawK.replace(/\+/g, " "));
+            v = decodeURIComponent(rawV.replace(/\+/g, " "));
+          } catch (de) {
+            continue;
+          }
+          if (k === "join" && /^[A-Za-z0-9]{4,8}$/.test(v)) {
+            kept.push("join=" + encodeURIComponent(v.toUpperCase()));
+          } else if (k === "mode" && (v === "coop" || v === "pvp")) {
+            kept.push("mode=" + encodeURIComponent(v));
+          }
+        }
+        var nextSearch = kept.length ? ("?" + kept.join("&")) : "";
+        if (nextSearch !== window.location.search) {
+          window.history.replaceState(null, "", window.location.pathname + nextSearch + (window.location.hash || ""));
+        }
       }
     } catch (e) {}
     var f = document.getElementById("gate-form");
@@ -338,12 +362,27 @@ from mtg_roguelike.gui import GameGUIService
 
 _service = GameGUIService()
 
-def _rel_assets(obj):
+_ASSET_URL_KEYS = frozenset({
+    "url",
+    "image_url",
+    "card_image_url",
+    "sprite_url",
+    "token_sprite_url",
+    "next_background_url",
+    "sheet",
+    "frames",
+    "move",
+    "attack",
+    "death",
+    "path",
+})
+
+def _rel_assets(obj, parent_key=None):
     if isinstance(obj, dict):
-        return {k: _rel_assets(v) for k, v in obj.items()}
+        return {k: _rel_assets(v, k) for k, v in obj.items()}
     if isinstance(obj, list):
-        return [_rel_assets(v) for v in obj]
-    if isinstance(obj, str) and obj.startswith("/assets/"):
+        return [_rel_assets(v, parent_key) for v in obj]
+    if isinstance(obj, str) and parent_key in _ASSET_URL_KEYS and obj.startswith("/assets/"):
         return "assets/" + obj[len("/assets/"):]
     return obj
 
@@ -492,20 +531,28 @@ def _handle_api(path: str, body_json: str) -> str:
     async function attemptUnlock(username, password, saveSession = true) {
       submitBtn.disabled = true;
       setStatus("Verifying credentials & decrypting vault...", false, 20);
+      let bundle;
       try {
         const vault = await loadVault();
-        const bundle = await decryptVault(vault, username, password);
-        if (saveSession) {
-          try {
-            sessionStorage.setItem(SESSION_KEY, JSON.stringify({ u: username, p: password }));
-          } catch (_) {}
-        }
-        await bootGame(bundle);
-      } catch (err) {
+        bundle = await decryptVault(vault, username, password);
+      } catch (authErr) {
         sessionStorage.removeItem(SESSION_KEY);
-        setStatus(err.message || "Unlock failed.", true);
+        setStatus(authErr.message || "Unlock failed.", true);
         submitBtn.disabled = false;
         passInput.select();
+        return;
+      }
+      if (saveSession) {
+        try {
+          sessionStorage.setItem(SESSION_KEY, JSON.stringify({ u: username, p: password }));
+        } catch (_) {}
+      }
+      try {
+        await bootGame(bundle);
+      } catch (bootErr) {
+        // Preserve session credentials on transient CDN/Pyodide boot errors so user can retry without re-logging in
+        setStatus(bootErr.message || "Failed to start game runtime. Please refresh to retry.", true);
+        submitBtn.disabled = false;
       }
     }
 
