@@ -165,15 +165,30 @@
     </form>
     <div class="gate-status" id="gate-status"></div>
     <div class="gate-progress" id="gate-progress"><div class="gate-progress-bar" id="gate-progress-bar"></div></div>
-    <div class="gate-note">Runs 100% locally in your browser via WebAssembly Python. Game saves are stored privately in your browser.</div>
+    <div class="gate-note" id="gate-note">Runs 100% locally in your browser via WebAssembly Python. Game saves are stored privately in your browser.</div>
   </div>
 </div>
 <script>
 (function () {
-  // Pure-ES5 safety net: scrub any accidental query-string parameters and warn very old browsers.
+  // Pure-ES5 safety net: preserve ?room=XXXX into #room=XXXX, scrub other query params, and warn very old browsers.
   try {
     if (window.location && window.location.search && window.history && window.history.replaceState) {
-      window.history.replaceState(null, "", window.location.pathname + (window.location.hash || ""));
+      var nextHash = window.location.hash || "";
+      var rm = window.location.search.match(/(?:^|[?&])room=([A-Za-z0-9]{4,12})(?:&|$)/i);
+      if (rm && (!nextHash || !/room=/i.test(nextHash))) {
+        nextHash = "#room=" + rm[1].toUpperCase();
+      }
+      window.history.replaceState(null, "", window.location.pathname + nextHash);
+    }
+  } catch (e) {}
+  try {
+    var hm = String((window.location && window.location.hash) || "").match(/(?:^|[#&])room=([A-Za-z0-9]{4,12})(?:&|$)/i);
+    if (hm) {
+      var code = hm[1].toUpperCase();
+      var sub = document.getElementById("gate-sub");
+      var note = document.getElementById("gate-note");
+      if (sub) sub.textContent = "You're invited to Online Room " + code + " — enter the playtest passphrase to join.";
+      if (note) note.textContent = "Fast guest mode connects directly to your host's room without downloading Python.";
     }
   } catch (e) {}
   var f = document.getElementById("gate-form");
@@ -273,6 +288,7 @@
       const s = document.createElement("script");
       s.src = src;
       s.async = true;
+      s.crossOrigin = "anonymous";
       s.onload = () => resolve();
       s.onerror = () => reject(new Error("Failed to load " + src));
       document.head.appendChild(s);
@@ -297,6 +313,8 @@
 
   async function bootWealdApp(bundle) {
     const ONLINE_CRED_KEY = "weald_online_session_v1";
+    const ONLINE_BACKUP_PREFIX = "weald_online_room_v1:";
+    const ONLINE_BACKUP_TTL_MS = 24 * 60 * 60 * 1000;
 
     function parseRoomHash() {
       const h = String(window.location.hash || "");
@@ -315,24 +333,71 @@
       }
     }
 
-    function saveOnlineCreds(obj) {
+    function loadRoomBackupCreds(code) {
+      if (!code) return null;
       try {
-        if (!obj) sessionStorage.removeItem(ONLINE_CRED_KEY);
-        else sessionStorage.setItem(ONLINE_CRED_KEY, JSON.stringify(obj));
+        const raw = localStorage.getItem(ONLINE_BACKUP_PREFIX + code);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== "object") return null;
+        if (parsed.savedAt && Date.now() - Number(parsed.savedAt) > ONLINE_BACKUP_TTL_MS) {
+          localStorage.removeItem(ONLINE_BACKUP_PREFIX + code);
+          return null;
+        }
+        return parsed;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function clearRoomBackupCreds(code) {
+      try {
+        if (code) {
+          localStorage.removeItem(ONLINE_BACKUP_PREFIX + code);
+        } else {
+          const toDel = [];
+          for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (k && k.startsWith(ONLINE_BACKUP_PREFIX)) toDel.push(k);
+          }
+          for (const k of toDel) localStorage.removeItem(k);
+        }
+      } catch (e) {}
+    }
+
+    function saveOnlineCreds(obj, clearBackupCode = "") {
+      try {
+        if (!obj) {
+          sessionStorage.removeItem(ONLINE_CRED_KEY);
+          if (clearBackupCode) clearRoomBackupCreds(clearBackupCode);
+        } else {
+          sessionStorage.setItem(ONLINE_CRED_KEY, JSON.stringify(obj));
+          if (obj.roomCode && obj.token) {
+            localStorage.setItem(
+              ONLINE_BACKUP_PREFIX + obj.roomCode,
+              JSON.stringify({ ...obj, savedAt: Date.now() })
+            );
+          }
+        }
       } catch (e) {}
     }
 
     const relayBase = String((bundle && bundle.relay_url) || CFG.relayUrl || "").trim().replace(/\/+$/, "");
     const hashRoom = parseRoomHash();
     const savedCreds = loadSavedOnlineCreds();
+    const backupCreds = hashRoom ? loadRoomBackupCreds(hashRoom) : null;
     const isSavedHostForHash = Boolean(
       savedCreds && savedCreds.role === "host" && savedCreds.roomCode && (!hashRoom || savedCreds.roomCode === hashRoom)
     );
-    const guestFastBoot = Boolean(relayBase && hashRoom && !isSavedHostForHash);
+    const hasBackupHostForHash = Boolean(
+      !savedCreds && backupCreds && backupCreds.role === "host" && backupCreds.roomCode === hashRoom && backupCreds.token
+    );
+    const guestFastBoot = Boolean(relayBase && hashRoom && !isSavedHostForHash && !hasBackupHostForHash);
 
     let pyHandleApi = null;
     let pyStepWatch = null;
     let pyMpSnapshots = null;
+    let pyMpSplitSnapshots = null;
     let pyExportCheckpoint = null;
     let pyImportCheckpoint = null;
     let pySubmitSeatAction = null;
@@ -402,6 +467,9 @@ def _weald_step_watch():
 def _weald_mp_snapshots():
     return json.dumps(_session.get_multiplayer_snapshots())
 
+def _weald_mp_split_snapshots():
+    return json.dumps(_session.get_split_multiplayer_snapshots())
+
 def _weald_export_checkpoint():
     return json.dumps(_session.export_checkpoint())
 
@@ -428,6 +496,7 @@ def _weald_switch_seat_ai(seat_name, strategy):
       pyHandleApi = pyodide.globals.get("_weald_handle_api");
       pyStepWatch = pyodide.globals.get("_weald_step_watch");
       pyMpSnapshots = pyodide.globals.get("_weald_mp_snapshots");
+      pyMpSplitSnapshots = pyodide.globals.get("_weald_mp_split_snapshots");
       pyExportCheckpoint = pyodide.globals.get("_weald_export_checkpoint");
       pyImportCheckpoint = pyodide.globals.get("_weald_import_checkpoint");
       pySubmitSeatAction = pyodide.globals.get("_weald_submit_seat_action");
@@ -438,16 +507,23 @@ def _weald_switch_seat_ai(seat_name, strategy):
 
     // ==================== ONLINE MULTIPLAYER ROOM BRIDGE (HOST & GUEST) ====================
     let ws = null;
+    let wsAuthed = false;
     let reconnectTimer = null;
+    let heartbeatTimer = null;
+    let pongTimer = null;
     let reconnectDelay = 1000;
     let manualClose = false;
+    let sessionOpEpoch = 0;
     let latestGuestSnapshot = null;
     let pendingActionResolvers = new Map();
+    let pendingStartResolver = null;
     let actionReqSeq = 0;
+    let syncSeq = 0;
     let hostDirtySync = false;
     let hostPendingReset = false;
     let hostPendingAiSwitches = [];
     let lastSeatNameMap = null;
+    let lastGameUid = "";
     const onlineListeners = new Set();
 
     const onlineState = {
@@ -464,6 +540,7 @@ def _weald_switch_seat_ai(seat_name, strategy):
       room: null,
       error: "",
       initialRoomHint: hashRoom,
+      recoverableCreds: (!savedCreds && backupCreds && backupCreds.token) ? backupCreds : null,
     };
 
     function buildInviteUrl(code) {
@@ -492,6 +569,13 @@ def _weald_switch_seat_ai(seat_name, strategy):
         room: onlineState.room,
         error: onlineState.error,
         initialRoomHint: onlineState.initialRoomHint,
+        recoverableCreds: onlineState.recoverableCreds
+          ? {
+              roomCode: onlineState.recoverableCreds.roomCode,
+              role: onlineState.recoverableCreds.role,
+              seatName: onlineState.recoverableCreds.seatName,
+            }
+          : null,
         inviteUrl: buildInviteUrl(onlineState.roomCode),
       };
     }
@@ -510,34 +594,151 @@ def _weald_switch_seat_ai(seat_name, strategy):
       return relayBase;
     }
 
-    function sendWs(obj) {
-      if (!ws || ws.readyState !== WebSocket.OPEN) return false;
-      ws.send(JSON.stringify(obj));
-      return true;
+    function fetchWithTimeout(url, opts = {}, timeoutMs = 10000) {
+      const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+      return fetch(url, { ...(opts || {}), ...(ctrl ? { signal: ctrl.signal } : {}) })
+        .finally(() => { if (timer !== null) clearTimeout(timer); });
     }
 
-    function pushHostSnapshots(typeName = "snapshots", extraFields = null) {
-      if (onlineState.role !== "host" || !pyMpSnapshots) return false;
+    function stopHeartbeat() {
+      if (heartbeatTimer !== null) {
+        clearInterval(heartbeatTimer);
+        heartbeatTimer = null;
+      }
+      if (pongTimer !== null) {
+        clearTimeout(pongTimer);
+        pongTimer = null;
+      }
+    }
+
+    function startHeartbeat(sock) {
+      stopHeartbeat();
+      heartbeatTimer = setInterval(() => {
+        if (ws !== sock || sock.readyState !== WebSocket.OPEN) {
+          stopHeartbeat();
+          return;
+        }
+        if (pongTimer !== null) return;
+        try {
+          sock.send(JSON.stringify({ type: "ping", ts: Date.now() }));
+        } catch (e) {
+          try { sock.close(4000, "Heartbeat send failed"); } catch (_) {}
+          return;
+        }
+        pongTimer = setTimeout(() => {
+          pongTimer = null;
+          if (ws === sock) {
+            try { sock.close(4000, "Heartbeat timeout"); } catch (_) {}
+          }
+        }, 8000);
+      }, 25000);
+    }
+
+    function probeWsLiveness() {
+      if (!ws || ws.readyState !== WebSocket.OPEN || !wsAuthed) return;
+      if (pongTimer !== null) return;
+      const sock = ws;
       try {
-        const bySeat = JSON.parse(pyMpSnapshots());
-        const checkpoint = pyExportCheckpoint ? JSON.parse(pyExportCheckpoint()) : null;
-        const msg = { type: typeName, bySeat, checkpoint, ...(extraFields || {}) };
-        const sent = sendWs(msg);
-        if (!sent) hostDirtySync = true;
-        return sent;
+        sock.send(JSON.stringify({ type: "ping", ts: Date.now() }));
+        pongTimer = setTimeout(() => {
+          pongTimer = null;
+          if (ws === sock) {
+            try { sock.close(4000, "Wake liveness timeout"); } catch (_) {}
+          }
+        }, 6000);
       } catch (e) {
-        console.error("Failed to broadcast host snapshots:", e);
+        try { sock.close(4000, "Wake send failed"); } catch (_) {}
+      }
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") probeWsLiveness();
+    });
+    window.addEventListener("online", () => probeWsLiveness());
+
+    function failPendingGuestActions(errMsg) {
+      for (const [, resFn] of pendingActionResolvers) {
+        resFn({ ok: false, error: errMsg });
+      }
+      pendingActionResolvers.clear();
+    }
+
+    function sendWs(obj, allowBeforeAuth = false) {
+      if (!ws || ws.readyState !== WebSocket.OPEN) return false;
+      if (!allowBeforeAuth && !wsAuthed && obj && obj.type !== "hello" && obj.type !== "ping") {
+        return false;
+      }
+      try {
+        ws.send(JSON.stringify(obj));
+        return true;
+      } catch (e) {
+        console.error("WebSocket send failed:", e);
         return false;
       }
     }
 
+    function pushHostSnapshots(typeName = "snapshots", extraFields = null) {
+      if (onlineState.role !== "host" || (!pyMpSplitSnapshots && !pyMpSnapshots)) return false;
+      try {
+        const seq = ++syncSeq;
+        const checkpoint = pyExportCheckpoint ? JSON.parse(pyExportCheckpoint()) : null;
+        let msg;
+        if (pyMpSplitSnapshots) {
+          const split = JSON.parse(pyMpSplitSnapshots());
+          msg = {
+            type: typeName,
+            syncSeq: seq,
+            publicSnapshot: split.publicSnapshot,
+            perSeatPrivate: split.perSeatPrivate,
+            checkpoint,
+            ...(extraFields || {}),
+          };
+        } else {
+          const bySeat = JSON.parse(pyMpSnapshots());
+          msg = { type: typeName, syncSeq: seq, bySeat, checkpoint, ...(extraFields || {}) };
+        }
+        const sent = sendWs(msg);
+        if (!sent) hostDirtySync = true;
+        return sent ? seq : false;
+      } catch (e) {
+        console.error("Failed to broadcast host snapshots:", e);
+        hostDirtySync = true;
+        return false;
+      }
+    }
+
+    function stopHostOnlineEngineIfActive() {
+      if (!pyHandleApi) return;
+      try {
+        const cur = JSON.parse(pyHandleApi("GET", "/api/state", "{}"));
+        if (cur && cur.has_game && cur.online_mode) {
+          pyHandleApi("POST", "/api/stop", "{}");
+        }
+      } catch (e) {}
+    }
+
     function clearRoomSessionState(errorMsg = "", keepCreds = false) {
+      sessionOpEpoch += 1;
       manualClose = true;
+      wsAuthed = false;
+      stopHeartbeat();
       clearTimeout(reconnectTimer);
       reconnectTimer = null;
+      const prevRole = onlineState.role;
+      const prevCode = onlineState.roomCode;
       if (ws) {
         try { ws.close(1000, "Disconnected"); } catch (e) {}
         ws = null;
+      }
+      failPendingGuestActions(errorMsg || "Disconnected from room.");
+      if (pendingStartResolver) {
+        const fn = pendingStartResolver;
+        pendingStartResolver = null;
+        fn({ ok: false, error: errorMsg || "Disconnected before game start confirmed." });
+      }
+      if (prevRole === "host") {
+        stopHostOnlineEngineIfActive();
       }
       onlineState.connected = false;
       onlineState.reconnecting = false;
@@ -553,30 +754,54 @@ def _weald_switch_seat_ai(seat_name, strategy):
       hostPendingReset = false;
       hostPendingAiSwitches = [];
       if (!keepCreds) {
-        saveOnlineCreds(null);
+        saveOnlineCreds(null, prevCode);
+        if (onlineState.recoverableCreds && onlineState.recoverableCreds.roomCode === prevCode) {
+          onlineState.recoverableCreds = null;
+        }
       }
       try {
         window.history.replaceState(null, "", window.location.pathname);
       } catch (e) {}
     }
 
-    async function probeRoomExists(code) {
-      if (!relayBase || !code) return false;
+    async function probeRoomInfo(code) {
+      if (!relayBase || !code) return { ok: false, exists: false, transient: false };
       try {
-        const resp = await fetch(relayHttpBase() + "/api/rooms/" + encodeURIComponent(code), { cache: "no-store" });
-        if (resp.status === 404) return false;
+        const resp = await fetchWithTimeout(
+          relayHttpBase() + "/api/rooms/" + encodeURIComponent(code),
+          { cache: "no-store" },
+          8000
+        );
+        if (resp.status === 404) return { ok: false, exists: false, transient: false, error: "Room not found or expired." };
         const info = await resp.json();
-        return Boolean(resp.ok && info && info.exists);
+        return {
+          ok: Boolean(resp.ok && info && info.exists),
+          exists: Boolean(resp.ok && info && info.exists),
+          transient: false,
+          status: info?.status || "lobby",
+          seatCount: Number(info?.seatCount || 0),
+          maxSeats: Number(info?.maxSeats || 6),
+          hostConnected: Boolean(info?.hostConnected),
+          error: info?.error || "",
+        };
       } catch (e) {
-        return true; // Transient network error — allow retry
+        return { ok: true, exists: true, transient: true };
       }
+    }
+
+    async function probeRoomExists(code) {
+      const res = await probeRoomInfo(code);
+      return Boolean(res.exists);
     }
 
     function connectWs(code, role, opts = {}) {
       if (!relayBase) return;
+      sessionOpEpoch += 1;
       clearTimeout(reconnectTimer);
       reconnectTimer = null;
+      stopHeartbeat();
       manualClose = false;
+      wsAuthed = false;
       if (ws) {
         try { ws.close(1000, "Switching connection"); } catch (e) {}
         ws = null;
@@ -584,6 +809,7 @@ def _weald_switch_seat_ai(seat_name, strategy):
 
       onlineState.roomCode = code;
       onlineState.role = role;
+      onlineState.connected = false;
       onlineState.error = "";
       onlineState.reconnecting = false;
       const wsUrl = relayWsBase() + "/ws/" + encodeURIComponent(code);
@@ -593,7 +819,6 @@ def _weald_switch_seat_ai(seat_name, strategy):
       sock.onopen = () => {
         if (ws !== sock) return;
         reconnectDelay = 1000;
-        onlineState.connected = true;
         onlineState.reconnecting = false;
         onlineState.error = "";
         sendWs({
@@ -603,7 +828,7 @@ def _weald_switch_seat_ai(seat_name, strategy):
           seatId: opts.seatId || onlineState.seatId || "",
           name: opts.name || onlineState.seatName || "",
           ability: opts.ability || null,
-        });
+        }, true);
         notifyOnlineListeners();
       };
 
@@ -613,7 +838,18 @@ def _weald_switch_seat_ai(seat_name, strategy):
         try { msg = JSON.parse(ev.data); } catch (e) { return; }
         if (!msg || typeof msg !== "object") return;
 
+        if (msg.type === "pong") {
+          if (pongTimer !== null) {
+            clearTimeout(pongTimer);
+            pongTimer = null;
+          }
+          return;
+        }
+
         if (msg.type === "welcome") {
+          wsAuthed = true;
+          onlineState.connected = true;
+          onlineState.reconnecting = false;
           onlineState.reconnectEpoch += 1;
           onlineState.roomCode = msg.roomCode || code;
           onlineState.role = msg.role || role;
@@ -622,6 +858,8 @@ def _weald_switch_seat_ai(seat_name, strategy):
           if (msg.seatToken) onlineState.token = msg.seatToken;
           onlineState.room = msg.room || null;
           onlineState.error = "";
+          onlineState.recoverableCreds = null;
+          startHeartbeat(sock);
           saveOnlineCreds({
             roomCode: onlineState.roomCode,
             role: onlineState.role,
@@ -638,27 +876,34 @@ def _weald_switch_seat_ai(seat_name, strategy):
               hostPendingReset = false;
               hostDirtySync = false;
               hostPendingAiSwitches = [];
-              sendWs({ type: "room_reset" });
+              sendWs({ type: "room_reset", syncSeq: ++syncSeq });
             } else {
               try {
                 const cur = JSON.parse(pyHandleApi("GET", "/api/state", JSON.stringify({ viewer: onlineState.seatName || "" })));
-                if (cur.has_game) {
+                if (cur.has_game && cur.online_mode) {
+                  // Unconditionally resync authoritative Host state & any AI takeovers after reconnect!
                   if (hostPendingAiSwitches.length > 0) {
                     const pending = hostPendingAiSwitches.slice();
                     hostPendingAiSwitches = [];
                     for (const sName of pending) {
-                      sendWs({ type: "host_switch_ai", seatName: sName });
+                      sendWs({ type: "host_switch_ai", seatName: sName, syncSeq: ++syncSeq });
                     }
                   }
-                  if (hostDirtySync) {
-                    const syncType = (msg.room && msg.room.status === "lobby") ? "game_started" : "snapshots";
-                    const extra = (syncType === "game_started" && lastSeatNameMap) ? { seatNameMap: lastSeatNameMap } : null;
-                    if (pushHostSnapshots(syncType, extra)) {
-                      hostDirtySync = false;
-                    }
+                  const syncType = (msg.room && msg.room.status === "lobby") ? "game_started" : "snapshots";
+                  const extra = (syncType === "game_started")
+                    ? {
+                        ...(lastSeatNameMap ? { seatNameMap: lastSeatNameMap } : {}),
+                        gameUid: cur.game_uid || lastGameUid || "",
+                      }
+                    : null;
+                  if (pushHostSnapshots(syncType, extra)) {
+                    hostDirtySync = false;
                   }
                 } else if (msg.checkpoint && pyImportCheckpoint) {
-                  // Recover active game seamlessly after Host browser refresh!
+                  // Recover active game seamlessly after Host browser refresh or tab restore!
+                  if (cur.has_game && !cur.online_mode) {
+                    pyHandleApi("POST", "/api/stop", "{}");
+                  }
                   const imp = JSON.parse(pyImportCheckpoint(JSON.stringify(msg.checkpoint)));
                   if (imp && imp.ok) {
                     pushHostSnapshots("snapshots");
@@ -670,13 +915,31 @@ def _weald_switch_seat_ai(seat_name, strategy):
                 console.error("Host checkpoint recovery failed:", e);
               }
             }
-          } else if (onlineState.role === "guest" && msg.snapshot) {
-            latestGuestSnapshot = msg.snapshot;
+          } else if (onlineState.role === "guest") {
+            latestGuestSnapshot = (msg.room && msg.room.status === "playing") ? (msg.snapshot || null) : null;
+          }
+          notifyOnlineListeners();
+        } else if (msg.type === "sync_ack") {
+          if (pendingStartResolver && msg.kind === "game_started") {
+            const fn = pendingStartResolver;
+            pendingStartResolver = null;
+            fn({ ok: true });
+          }
+        } else if (msg.type === "start_rejected") {
+          if (msg.room) onlineState.room = msg.room;
+          if (pyHandleApi) {
+            try { pyHandleApi("POST", "/api/stop", "{}"); } catch (e) {}
+          }
+          onlineState.error = msg.error || "Lobby changed — please click Start again.";
+          if (pendingStartResolver) {
+            const fn = pendingStartResolver;
+            pendingStartResolver = null;
+            fn({ ok: false, error: onlineState.error });
           }
           notifyOnlineListeners();
         } else if (msg.type === "room_state") {
+          const prevHostConn = onlineState.room ? onlineState.room.host_connected : true;
           onlineState.room = msg.room || null;
-          // Sync our own renamed seat if updated
           if (onlineState.room && Array.isArray(onlineState.room.seats) && onlineState.seatId) {
             const mine = onlineState.room.seats.find((s) => s.seat_id === onlineState.seatId);
             if (mine && mine.name) {
@@ -690,14 +953,25 @@ def _weald_switch_seat_ai(seat_name, strategy):
               });
             }
           }
-          if (onlineState.room && onlineState.room.status === "lobby" && onlineState.role === "guest") {
-            latestGuestSnapshot = null;
+          if (onlineState.room && onlineState.room.status === "lobby") {
+            if (onlineState.role === "guest") latestGuestSnapshot = null;
+            failPendingGuestActions("Game returned to lobby.");
+          } else if (onlineState.room && !onlineState.room.host_connected && prevHostConn) {
+            failPendingGuestActions("Host disconnected — waiting for host to reconnect.");
           }
           notifyOnlineListeners();
         } else if (msg.type === "snapshot") {
           if (msg.seatName) onlineState.seatName = msg.seatName;
           if (msg.room) onlineState.room = msg.room;
           latestGuestSnapshot = msg.snapshot || null;
+          notifyOnlineListeners();
+        } else if (msg.type === "guest_kicked_midgame" && onlineState.role === "host" && pySwitchSeatAi) {
+          try {
+            const res = JSON.parse(pySwitchSeatAi(msg.seatName || "", "balanced"));
+            if (res && res.ok) {
+              pushHostSnapshots("snapshots");
+            }
+          } catch (e) {}
           notifyOnlineListeners();
         } else if (msg.type === "guest_action" && onlineState.role === "host" && pySubmitSeatAction) {
           let ok = false;
@@ -709,7 +983,7 @@ def _weald_switch_seat_ai(seat_name, strategy):
           } catch (e) {
             console.error("Error applying guest action:", e);
             ok = false;
-            errMsg = "Host error applying action — syncing latest game state.";
+            errMsg = "Host error applying action.";
           }
           sendWs({
             type: "host_action_ack",
@@ -718,8 +992,10 @@ def _weald_switch_seat_ai(seat_name, strategy):
             ok,
             error: errMsg,
           });
-          // Always broadcast latest snapshots so rejected/stale guests immediately resync
-          pushHostSnapshots("snapshots");
+          // Only fan out snapshots when state actually changed (prevents rejected-action amplification DoS)
+          if (ok) {
+            pushHostSnapshots("snapshots");
+          }
           notifyOnlineListeners();
         } else if (msg.type === "action_ack") {
           const resolver = pendingActionResolvers.get(msg.reqId);
@@ -731,7 +1007,7 @@ def _weald_switch_seat_ai(seat_name, strategy):
           // Another tab took over this seat; stop reconnecting without wiping saved creds
           clearRoomSessionState(msg.error || "Connected in another browser tab.", true);
           notifyOnlineListeners();
-        } else if (msg.type === "auth_error" || msg.type === "kicked") {
+        } else if (msg.type === "auth_error" || msg.type === "kicked" || msg.type === "room_closed") {
           clearRoomSessionState(msg.error || "Disconnected from room.", false);
           notifyOnlineListeners();
         } else if (msg.type === "error") {
@@ -742,14 +1018,17 @@ def _weald_switch_seat_ai(seat_name, strategy):
 
       sock.onclose = (ev) => {
         if (ws !== sock) return;
+        wsAuthed = false;
+        stopHeartbeat();
         onlineState.connected = false;
         const closeCode = ev ? ev.code : 0;
-        // Resolve any pending guest action calls cleanly
-        for (const [, resFn] of pendingActionResolvers) {
-          resFn({ ok: false, error: "Connection dropped — reconnecting…" });
+        failPendingGuestActions("Connection dropped — reconnecting…");
+        if (pendingStartResolver) {
+          const fn = pendingStartResolver;
+          pendingStartResolver = null;
+          fn({ ok: false, error: "Connection dropped while starting — please retry." });
         }
-        pendingActionResolvers.clear();
-        if ([4003, 4004, 4005, 4008, 4009].includes(closeCode)) {
+        if ([4001, 4003, 4004, 4005, 4008, 4009].includes(closeCode)) {
           manualClose = true;
           onlineState.reconnecting = false;
           if (closeCode === 4009) {
@@ -764,10 +1043,12 @@ def _weald_switch_seat_ai(seat_name, strategy):
           onlineState.reconnecting = true;
           notifyOnlineListeners();
           const wait = reconnectDelay;
+          const opEpoch = sessionOpEpoch;
           reconnectDelay = Math.min(8000, Math.round(reconnectDelay * 1.7));
           reconnectTimer = setTimeout(async () => {
-            if (manualClose || !onlineState.roomCode || !onlineState.role) return;
+            if (manualClose || opEpoch !== sessionOpEpoch || !onlineState.roomCode || !onlineState.role) return;
             const alive = await probeRoomExists(onlineState.roomCode);
+            if (manualClose || opEpoch !== sessionOpEpoch) return;
             if (!alive) {
               clearRoomSessionState("Room expired or no longer exists.", false);
               notifyOnlineListeners();
@@ -787,8 +1068,24 @@ def _weald_switch_seat_ai(seat_name, strategy):
       };
     }
 
+    function boundedDedupeName(rawName, usedSet, fallback) {
+      const collapsed = String(rawName || "").trim().replace(/\s+/g, " ");
+      const base = Array.from(collapsed).slice(0, 24).join("").trim() || fallback;
+      let candidate = base;
+      let suf = 2;
+      while (usedSet.has(candidate)) {
+        const sufStr = "_" + suf;
+        const head = Array.from(base).slice(0, Math.max(1, 24 - sufStr.length)).join("").trimEnd() || "P";
+        candidate = head + sufStr;
+        suf += 1;
+      }
+      usedSet.add(candidate);
+      return candidate;
+    }
+
     window.__WEALD_ONLINE__ = {
       getState: getOnlineState,
+      probeRoomInfo,
       onUpdate: (cb) => {
         if (typeof cb === "function") onlineListeners.add(cb);
         return () => onlineListeners.delete(cb);
@@ -796,11 +1093,15 @@ def _weald_switch_seat_ai(seat_name, strategy):
       createRoom: async (hostName, ability = null) => {
         if (!relayBase) return { ok: false, error: "Online relay is not configured for this build." };
         if (!onlineState.hasPyodide) return { ok: false, error: "Reload into Host mode to create a new room." };
-        const resp = await fetch(relayHttpBase() + "/api/rooms", {
+        sessionOpEpoch += 1;
+        if (pyHandleApi) {
+          try { pyHandleApi("POST", "/api/stop", "{}"); } catch (e) {}
+        }
+        const resp = await fetchWithTimeout(relayHttpBase() + "/api/rooms", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ hostName: hostName || "Host", ability: ability || null }),
-        });
+        }, 10000);
         const data = await resp.json();
         if (!resp.ok || !data.ok) {
           return { ok: false, error: data.error || "Could not create room." };
@@ -815,28 +1116,46 @@ def _weald_switch_seat_ai(seat_name, strategy):
         });
         return { ok: true, roomCode: data.roomCode, inviteUrl: buildInviteUrl(data.roomCode) };
       },
-      joinRoom: async (rawCode, playerName, ability = null) => {
+      joinRoom: async (rawCode, playerName, ability = null, joinOpts = {}) => {
         if (!relayBase) return { ok: false, error: "Online relay is not configured for this build." };
         const code = String(rawCode || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
         if (code.length < 4) return { ok: false, error: "Enter a valid 6-character room code." };
-        const infoResp = await fetch(relayHttpBase() + "/api/rooms/" + encodeURIComponent(code), { cache: "no-store" });
-        const info = await infoResp.json();
-        if (!infoResp.ok || !info.exists) {
+        sessionOpEpoch += 1;
+        if (pyHandleApi) {
+          try { pyHandleApi("POST", "/api/stop", "{}"); } catch (e) {}
+        }
+        const info = await probeRoomInfo(code);
+        if (!info.exists) {
           return { ok: false, error: info.error || "Room not found or expired." };
         }
         const prev = loadSavedOnlineCreds();
-        const reuseGuest = prev && prev.role === "guest" && prev.roomCode === code;
-        const reuseHost = prev && prev.role === "host" && prev.roomCode === code && onlineState.hasPyodide;
-        if (reuseHost) {
-          onlineState.token = prev.token;
-          onlineState.seatId = prev.seatId;
-          onlineState.seatName = prev.seatName;
-          connectWs(code, "host", prev);
+        const backup = loadRoomBackupCreds(code);
+        const reclaimAllowed = Boolean(joinOpts && joinOpts.reclaim) || info.status !== "lobby";
+        const hostCand = (prev && prev.role === "host" && prev.roomCode === code)
+          ? prev
+          : (reclaimAllowed && backup && backup.role === "host" && backup.roomCode === code ? backup : null);
+        const guestCand = (prev && prev.role === "guest" && prev.roomCode === code)
+          ? prev
+          : (reclaimAllowed && backup && backup.role === "guest" && backup.roomCode === code ? backup : null);
+
+        if (hostCand && onlineState.hasPyodide) {
+          onlineState.token = hostCand.token;
+          onlineState.seatId = hostCand.seatId;
+          onlineState.seatName = hostCand.seatName;
+          connectWs(code, "host", hostCand);
           return { ok: true, roomCode: code, role: "host" };
         }
-        onlineState.token = reuseGuest ? prev.token : "";
-        onlineState.seatId = reuseGuest ? prev.seatId : "";
-        onlineState.seatName = reuseGuest ? prev.seatName : (playerName || "Player");
+        if (!guestCand) {
+          if (info.status && info.status !== "lobby") {
+            return { ok: false, error: "This game has already started. Reconnect from the original browser or ask the host to start a new room." };
+          }
+          if (info.seatCount >= (info.maxSeats || 6)) {
+            return { ok: false, error: "Room is full (max 6 human players)." };
+          }
+        }
+        onlineState.token = guestCand ? guestCand.token : "";
+        onlineState.seatId = guestCand ? guestCand.seatId : "";
+        onlineState.seatName = guestCand ? guestCand.seatName : (playerName || "Player");
         connectWs(code, "guest", {
           token: onlineState.token,
           seatId: onlineState.seatId,
@@ -845,14 +1164,20 @@ def _weald_switch_seat_ai(seat_name, strategy):
         });
         return { ok: true, roomCode: code, role: "guest" };
       },
+      reclaimSavedRoom: async () => {
+        const rec = onlineState.recoverableCreds;
+        if (!rec || !rec.roomCode) return { ok: false, error: "No saved room session to recover." };
+        return window.__WEALD_ONLINE__.joinRoom(rec.roomCode, rec.seatName || "", null, { reclaim: true });
+      },
       updateSeat: (fields) => sendWs({ type: "seat_update", ...(fields || {}) }),
       updateLobby: (fields) => sendWs({ type: "lobby_update", ...(fields || {}) }),
+      updateBotOp: (botOp) => sendWs({ type: "lobby_update", bot_op: botOp }),
       kickSeat: (seatId) => sendWs({ type: "kick_seat", seatId }),
       startOnlineGame: async () => {
         if (onlineState.role !== "host" || !onlineState.room || !pyHandleApi) {
           return { ok: false, error: "Only the room host can start the game." };
         }
-        if (!ws || ws.readyState !== WebSocket.OPEN) {
+        if (!ws || ws.readyState !== WebSocket.OPEN || !wsAuthed) {
           return { ok: false, error: "Not connected to room — wait for reconnection before starting." };
         }
         const seats = onlineState.room.seats || [];
@@ -862,22 +1187,14 @@ def _weald_switch_seat_ai(seat_name, strategy):
         const used = new Set();
         const seatNameMap = {};
         for (const s of seats) {
-          let nm = String(s.name || "Player").trim() || "Player";
-          let suf = 2;
-          const base = nm;
-          while (used.has(nm)) { nm = base + "_" + suf; suf += 1; }
-          used.add(nm);
+          const nm = boundedDedupeName(s.name || "Player", used, "Player");
           seatNameMap[s.seat_id] = nm;
           if (s.seat_id === onlineState.seatId) onlineState.seatName = nm;
           players.push({ name: nm, is_human: true, ai_strategy: "human", ability: lob.asymmetric_abilities ? (s.ability || null) : null });
         }
         for (const b of aiBots) {
           if (players.length >= 6) break;
-          let nm = String(b.name || "Bot").trim() || "Bot";
-          let suf = 2;
-          const base = nm;
-          while (used.has(nm)) { nm = base + "_" + suf; suf += 1; }
-          used.add(nm);
+          const nm = boundedDedupeName(b.name || "Bot", used, "Bot");
           players.push({ name: nm, is_human: false, ai_strategy: b.ai_strategy || "balanced", ability: lob.asymmetric_abilities ? (b.ability || null) : null });
         }
         if (players.length < 2 || players.length > 6) {
@@ -894,12 +1211,40 @@ def _weald_switch_seat_ai(seat_name, strategy):
           online_mode: true,
         })));
         if (!res.ok) return res;
-        // Optimistically mark status='playing' BEFORE pollState() runs so Host never fetches an unfiltered snapshot
-        onlineState.room = { ...onlineState.room, status: "playing" };
+        let gameUid = "";
+        try {
+          const curSt = JSON.parse(pyHandleApi("GET", "/api/state", JSON.stringify({ viewer: onlineState.seatName || "" })));
+          gameUid = String(curSt?.game_uid || "");
+        } catch (e) {}
+        lastGameUid = gameUid;
         hostPendingReset = false;
         lastSeatNameMap = seatNameMap;
-        const sent = pushHostSnapshots("game_started", { seatNameMap });
-        if (!sent) hostDirtySync = true;
+        const expectedLobbyRev = onlineState.room.lobby_rev;
+        const startAckPromise = new Promise((resolve) => {
+          const timer = setTimeout(() => {
+            if (pendingStartResolver === done) pendingStartResolver = null;
+            resolve({ ok: true }); // Soft-confirm on slow links; reconnect welcome will resync
+          }, 5000);
+          const done = (r) => {
+            clearTimeout(timer);
+            resolve(r);
+          };
+          pendingStartResolver = done;
+        });
+        const sent = pushHostSnapshots("game_started", { seatNameMap, expectedLobbyRev, gameUid });
+        if (!sent) {
+          if (pendingStartResolver) {
+            pendingStartResolver = null;
+          }
+          try { pyHandleApi("POST", "/api/stop", "{}"); } catch (e) {}
+          return { ok: false, error: "Connection dropped while starting — please retry." };
+        }
+        const ack = await startAckPromise;
+        if (!ack || !ack.ok) {
+          notifyOnlineListeners();
+          return { ok: false, error: (ack && ack.error) || "Lobby changed — please click Start again." };
+        }
+        onlineState.room = { ...onlineState.room, status: "playing", game_uid: gameUid };
         notifyOnlineListeners();
         return { ok: true };
       },
@@ -907,9 +1252,12 @@ def _weald_switch_seat_ai(seat_name, strategy):
         if (onlineState.role !== "host" || !pySwitchSeatAi) {
           return { ok: false, error: "Only the host can switch a seat to AI." };
         }
+        const seatObj = (onlineState.room && Array.isArray(onlineState.room.seats))
+          ? onlineState.room.seats.find((s) => s.name === seatName)
+          : null;
         const res = JSON.parse(pySwitchSeatAi(seatName, strategy));
         if (res.ok) {
-          if (!sendWs({ type: "host_switch_ai", seatName })) {
+          if (!sendWs({ type: "host_switch_ai", seatId: seatObj ? seatObj.seat_id : "", seatName, syncSeq: ++syncSeq })) {
             hostPendingAiSwitches.push(seatName);
             hostDirtySync = true;
           }
@@ -924,14 +1272,34 @@ def _weald_switch_seat_ai(seat_name, strategy):
         if (onlineState.room) onlineState.room = { ...onlineState.room, status: "lobby" };
         hostDirtySync = false;
         hostPendingAiSwitches = [];
-        if (!sendWs({ type: "room_reset" })) {
+        if (!sendWs({ type: "room_reset", syncSeq: ++syncSeq })) {
           hostPendingReset = true;
         }
         notifyOnlineListeners();
       },
-      leaveRoom: () => {
-        if (onlineState.role === "guest" && onlineState.room && onlineState.room.status === "lobby") {
-          sendWs({ type: "leave_seat" });
+      leaveRoom: async () => {
+        const role = onlineState.role;
+        const inLobby = Boolean(onlineState.room && onlineState.room.status === "lobby");
+        const activeSock = ws;
+        if (activeSock && activeSock.readyState === WebSocket.OPEN && wsAuthed) {
+          if (role === "guest" && inLobby) {
+            const closedPromise = new Promise((resolve) => {
+              const t = setTimeout(resolve, 450);
+              const origClose = activeSock.onclose;
+              activeSock.onclose = (ev) => {
+                clearTimeout(t);
+                if (typeof origClose === "function") origClose(ev);
+                resolve();
+              };
+            });
+            manualClose = true;
+            sendWs({ type: "leave_seat" });
+            await closedPromise;
+          } else if (role === "host") {
+            manualClose = true;
+            sendWs({ type: "host_close_room" });
+            await new Promise((r) => setTimeout(r, 180));
+          }
         }
         clearRoomSessionState("", false);
         if (!onlineState.hasPyodide) {
@@ -1034,10 +1402,12 @@ def _weald_switch_seat_ai(seat_name, strategy):
       },
     };
 
-    // Auto-reconnect saved Host/Guest session on browser refresh (probe room existence first)
+    // Auto-reconnect saved Host/Guest session on browser refresh (probe room existence first, epoch-guarded)
     if (relayBase) {
+      const bootEpoch = sessionOpEpoch;
       if (isSavedHostForHash && savedCreds && savedCreds.roomCode && savedCreds.token) {
         probeRoomExists(savedCreds.roomCode).then((alive) => {
+          if (bootEpoch !== sessionOpEpoch) return;
           if (!alive) {
             clearRoomSessionState("Previous room expired — create a new room.", false);
             notifyOnlineListeners();
@@ -1050,6 +1420,7 @@ def _weald_switch_seat_ai(seat_name, strategy):
         });
       } else if (savedCreds && savedCreds.role === "guest" && savedCreds.roomCode && (!hashRoom || savedCreds.roomCode === hashRoom)) {
         probeRoomExists(savedCreds.roomCode).then((alive) => {
+          if (bootEpoch !== sessionOpEpoch) return;
           if (!alive) {
             clearRoomSessionState("Room expired or no longer exists.", false);
             notifyOnlineListeners();
@@ -1067,6 +1438,8 @@ def _weald_switch_seat_ai(seat_name, strategy):
       window.__WEALD_LOCK__ = () => {
         try { sessionStorage.removeItem(SESSION_PW_KEY); } catch (e) {}
         try { localStorage.removeItem(LOCAL_PW_KEY); } catch (e) {}
+        try { sessionStorage.removeItem(ONLINE_CRED_KEY); } catch (e) {}
+        clearRoomBackupCreds("");
         window.location.reload();
       };
     }
@@ -1153,7 +1526,13 @@ def _weald_switch_seat_ai(seat_name, strategy):
     } catch (bootErr) {
       setStatus("", null);
       progWrap.style.display = "none";
-      setError((bootErr && bootErr.message ? bootErr.message : "Failed to start WebAssembly runtime.") + " Please click Unlock again to retry.");
+      if (!CFG.encrypted) {
+        formEl.style.display = "flex";
+        pwInput.style.display = "none";
+        if (remCb && remCb.parentElement) remCb.parentElement.style.display = "none";
+        btnEl.textContent = "Retry Launch";
+      }
+      setError((bootErr && bootErr.message ? bootErr.message : "Failed to start WebAssembly runtime.") + " Click to retry.");
       btnEl.disabled = false;
       pwInput.disabled = false;
     }
@@ -1161,6 +1540,10 @@ def _weald_switch_seat_ai(seat_name, strategy):
 
   formEl.addEventListener("submit", (e) => {
     e.preventDefault();
+    if (!CFG.encrypted) {
+      unlockWithPassword("", false);
+      return;
+    }
     const pw = pwInput.value;
     if (!pw) return;
     unlockWithPassword(pw, Boolean(remCb && remCb.checked));
