@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="robots" content="noindex, nofollow, noarchive" />
+<title>Weald — Private Playtest</title>
+<style id="weald-gate-style">
+  :root {
+    --bg: #140f0a;
+    --card: rgba(34, 24, 16, 0.94);
+    --border: rgba(212, 162, 89, 0.42);
+    --gold: #e8bc72;
+    --cream: #f5ebd8;
+    --muted: #c2b093;
+    --danger: #ff9c93;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    min-height: 100%;
+    background: radial-gradient(circle at 50% 28%, #2a1d12 0%, #140f0a 72%);
+    color: var(--cream);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Georgia, serif;
+  }
+  .gate-wrap {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+  .gate-card {
+    width: 100%;
+    max-width: 430px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 30px 28px 26px;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+    text-align: center;
+  }
+  .gate-title {
+    margin: 0 0 6px;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 30px;
+    letter-spacing: 3px;
+    color: var(--gold);
+  }
+  .gate-sub {
+    margin: 0 0 22px;
+    font-size: 13.5px;
+    color: var(--muted);
+    line-height: 1.45;
+  }
+  .gate-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    text-align: left;
+  }
+  .gate-input {
+    width: 100%;
+    padding: 12px 14px;
+    border-radius: 10px;
+    border: 1px solid rgba(212, 162, 89, 0.48);
+    background: rgba(12, 9, 6, 0.78);
+    color: var(--cream);
+    font-size: 15px;
+    outline: none;
+  }
+  .gate-input:focus {
+    border-color: var(--gold);
+    box-shadow: 0 0 0 3px rgba(232, 188, 114, 0.18);
+  }
+  .gate-opt {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    color: var(--muted);
+    cursor: pointer;
+    user-select: none;
+  }
+  .gate-btn {
+    width: 100%;
+    padding: 12px 16px;
+    border: 1px solid rgba(240, 200, 128, 0.65);
+    border-radius: 10px;
+    background: linear-gradient(180deg, #b87e34 0%, #86551e 100%);
+    color: #fff8eb;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    letter-spacing: 0.4px;
+  }
+  .gate-btn:hover:not(:disabled) {
+    filter: brightness(1.08);
+  }
+  .gate-btn:disabled {
+    opacity: 0.62;
+    cursor: wait;
+  }
+  .gate-err {
+    min-height: 20px;
+    font-size: 13px;
+    color: var(--danger);
+    text-align: center;
+  }
+  .gate-status {
+    margin-top: 14px;
+    font-size: 13px;
+    color: var(--gold);
+    min-height: 20px;
+  }
+  .gate-progress {
+    margin-top: 8px;
+    height: 7px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.1);
+    overflow: hidden;
+    display: none;
+  }
+  .gate-progress-bar {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #c98f3a, #f2cc84);
+    transition: width 0.25s ease;
+  }
+  .gate-note {
+    margin-top: 18px;
+    font-size: 11.5px;
+    color: #9e8c72;
+    line-height: 1.4;
+  }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-6px); }
+    75% { transform: translateX(6px); }
+  }
+  .shake { animation: shake 0.28s ease; }
+</style>
+</head>
+<body>
+<div class="gate-wrap">
+  <div class="gate-card" id="gate-card">
+    <h1 class="gate-title">WEALD</h1>
+    <p class="gate-sub" id="gate-sub">Private Playtest Area — Enter the passphrase to unlock and launch the game in your browser.</p>
+    <form class="gate-form" id="gate-form" method="post" action="javascript:void(0)" onsubmit="return false;" autocomplete="on">
+      <input
+        id="gate-password"
+        class="gate-input"
+        type="password"
+        placeholder="Passphrase"
+        autocomplete="current-password"
+        autofocus
+        required
+      />
+      <label class="gate-opt">
+        <input type="checkbox" id="gate-remember" />
+        <span>Remember passphrase on this device</span>
+      </label>
+      <button type="submit" class="gate-btn" id="gate-submit">Unlock Weald</button>
+      <div class="gate-err" id="gate-err"></div>
+    </form>
+    <div class="gate-status" id="gate-status"></div>
+    <div class="gate-progress" id="gate-progress"><div class="gate-progress-bar" id="gate-progress-bar"></div></div>
+    <div class="gate-note">Runs 100% locally in your browser via WebAssembly Python. Game saves are stored privately in your browser.</div>
+  </div>
+</div>
+<script>
+(function () {
+  // Pure-ES5 safety net: scrub any accidental query-string parameters and warn very old browsers.
+  try {
+    if (window.location && window.location.search && window.history && window.history.replaceState) {
+      window.history.replaceState(null, "", window.location.pathname + (window.location.hash || ""));
+    }
+  } catch (e) {}
+  var f = document.getElementById("gate-form");
+  if (f && f.addEventListener) {
+    f.addEventListener("submit", function (e) {
+      if (e && e.preventDefault) e.preventDefault();
+      if (!window.__WEALD_GATE_READY__) {
+        var er = document.getElementById("gate-err");
+        if (er) er.textContent = "This browser is too old to run Weald (requires a modern browser with WebAssembly & Web Crypto).";
+      }
+    });
+  }
+})();
+</script>
+<script id="weald-gate-script">
+(function () {
+  "use strict";
+  const CFG = {"encrypted": true, "payloadFile": "payload.enc.json", "pyodideUrls": ["https://cdn.jsdelivr.net/pyodide/v0.28.2/full/", "https://cdn.jsdelivr.net/pyodide/v0.27.4/full/"]};
+  const SESSION_PW_KEY = "weald_gate_session_pw_v1";
+  const LOCAL_PW_KEY = "weald_gate_local_pw_v1";
+  let cachedPayload = null;
+
+  // Ensure trailing slash so relative payload & assets/... resolve under /weald/
+  if (!window.location.pathname.endsWith("/") && !window.location.pathname.endsWith(".html")) {
+    window.location.replace(window.location.pathname + "/" + window.location.search + window.location.hash);
+    return;
+  }
+
+  const formEl = document.getElementById("gate-form");
+  const pwInput = document.getElementById("gate-password");
+  const remCb = document.getElementById("gate-remember");
+  const btnEl = document.getElementById("gate-submit");
+  const errEl = document.getElementById("gate-err");
+  const statusEl = document.getElementById("gate-status");
+  const progWrap = document.getElementById("gate-progress");
+  const progBar = document.getElementById("gate-progress-bar");
+  const cardEl = document.getElementById("gate-card");
+
+  function setStatus(msg, pct) {
+    statusEl.textContent = msg || "";
+    if (typeof pct === "number") {
+      progWrap.style.display = "block";
+      progBar.style.width = Math.max(0, Math.min(100, pct)) + "%";
+    }
+  }
+
+  function setError(msg) {
+    errEl.textContent = msg || "";
+    if (msg) {
+      cardEl.classList.remove("shake");
+      void cardEl.offsetWidth;
+      cardEl.classList.add("shake");
+    }
+  }
+
+  function b64ToBytes(b64) {
+    const bin = atob(b64);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  async function decryptEnvelope(env, password) {
+    if (!window.crypto || !window.crypto.subtle) {
+      throw new Error("Web Crypto requires HTTPS or http://localhost (do not open via file://).");
+    }
+    const enc = new TextEncoder();
+    const keyMat = await window.crypto.subtle.importKey(
+      "raw",
+      enc.encode(password),
+      "PBKDF2",
+      false,
+      ["deriveKey"]
+    );
+    const key = await window.crypto.subtle.deriveKey(
+      {
+        name: "PBKDF2",
+        salt: b64ToBytes(env.salt),
+        iterations: Number(env.iterations) || 600000,
+        hash: env.hash || "SHA-256",
+      },
+      keyMat,
+      { name: "AES-GCM", length: 256 },
+      false,
+      ["decrypt"]
+    );
+    const plainBuf = await window.crypto.subtle.decrypt(
+      { name: "AES-GCM", iv: b64ToBytes(env.iv) },
+      key,
+      b64ToBytes(env.ct)
+    );
+    return JSON.parse(new TextDecoder().decode(plainBuf));
+  }
+
+  function loadScript(src) {
+    return new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = src;
+      s.async = true;
+      s.onload = () => resolve();
+      s.onerror = () => reject(new Error("Failed to load " + src));
+      document.head.appendChild(s);
+    });
+  }
+
+  async function loadPyodideWithFallback() {
+    let lastErr = null;
+    for (const baseUrl of CFG.pyodideUrls) {
+      try {
+        if (typeof window.loadPyodide !== "function") {
+          await loadScript(baseUrl + "pyodide.js");
+        }
+        return await window.loadPyodide({ indexURL: baseUrl });
+      } catch (e) {
+        lastErr = e;
+        try { delete window.loadPyodide; } catch (_) { window.loadPyodide = undefined; }
+      }
+    }
+    throw lastErr || new Error("Could not load Pyodide runtime.");
+  }
+
+  async function bootWealdApp(bundle) {
+    if (typeof WebAssembly !== "object") {
+      throw new Error("This browser does not support WebAssembly (requires Safari / iPadOS 14.5+ or a modern browser).");
+    }
+    setStatus("1/3 Loading Python WebAssembly runtime (first load takes a few seconds)…", 32);
+    const pyodide = await loadPyodideWithFallback();
+
+    setStatus("2/3 Loading Weald game engine…", 72);
+    const pyFiles = bundle.py_files || {};
+    pyodide.FS.mkdirTree("/weald_app/weald");
+    for (const [relPath, content] of Object.entries(pyFiles)) {
+      const fullPath = "/weald_app/" + relPath;
+      const slash = fullPath.lastIndexOf("/");
+      if (slash > 0) pyodide.FS.mkdirTree(fullPath.slice(0, slash));
+      pyodide.FS.writeFile(fullPath, content, { encoding: "utf8" });
+    }
+
+    // Expose browser localStorage save helpers safely to Python
+    window.__WEALD_STORAGE__ = {
+      getItem: (k) => {
+        try { return window.localStorage.getItem(k); } catch (e) { return null; }
+      },
+      setItem: (k, v) => {
+        try { window.localStorage.setItem(k, v); } catch (e) {}
+      },
+      listKeys: () => {
+        try {
+          const keys = [];
+          for (let i = 0; i < window.localStorage.length; i++) {
+            const k = window.localStorage.key(i);
+            if (k) keys.push(k);
+          }
+          return keys;
+        } catch (e) {
+          return [];
+        }
+      },
+    };
+
+    pyodide.runPython(`
+import json, sys
+if "/weald_app" not in sys.path:
+    sys.path.insert(0, "/weald_app")
+import js
+from weald.web_session import WebSaveStore, WebSession
+
+_st = js.window.__WEALD_STORAGE__
+_store = WebSaveStore(
+    get_item=lambda k: None if _st.getItem(k) is None else str(_st.getItem(k)),
+    set_item=lambda k, v: _st.setItem(k, v),
+    list_keys=lambda: [str(k) for k in _st.listKeys()],
+)
+_session = WebSession(open_bags=False, ai_delay=0.25, asset_prefix="assets/", save_store=_store)
+
+def _weald_handle_api(method, path, body_json):
+    body = json.loads(body_json) if body_json else {}
+    return json.dumps(_session.handle_api(str(method), str(path), body))
+
+def _weald_step_watch():
+    return json.dumps(_session.step_watch())
+`);
+
+    const pyHandleApi = pyodide.globals.get("_weald_handle_api");
+    const pyStepWatch = pyodide.globals.get("_weald_step_watch");
+    let watchTimer = null;
+
+    function cancelWatchTimer() {
+      if (watchTimer !== null) {
+        clearTimeout(watchTimer);
+        watchTimer = null;
+      }
+    }
+
+    function scheduleWatchIfNeeded(snap) {
+      if (!snap || typeof snap !== "object") return;
+      if (snap.has_game && !snap.game_over && !snap.paused && snap.pending_delay_ms > 0) {
+        if (watchTimer === null) {
+          const delay = Math.max(40, Number(snap.pending_delay_ms) || 120);
+          watchTimer = setTimeout(() => {
+            watchTimer = null;
+            try {
+              const nextSnap = JSON.parse(pyStepWatch());
+              scheduleWatchIfNeeded(nextSnap);
+            } catch (e) {
+              console.error("Weald Watch AI step error:", e);
+            }
+          }, delay);
+        }
+      } else {
+        cancelWatchTimer();
+      }
+    }
+
+    window.__WEALD_API__ = {
+      get: async (url) => {
+        const res = JSON.parse(pyHandleApi("GET", url, "{}"));
+        if (url === "/api/state") scheduleWatchIfNeeded(res);
+        return res;
+      },
+      post: async (url, body) => {
+        if (url === "/api/stop" || url === "/api/new_game" || url === "/api/load" || (url === "/api/pause" && body && body.paused)) {
+          cancelWatchTimer();
+        }
+        const res = JSON.parse(pyHandleApi("POST", url, JSON.stringify(body || {})));
+        if (url === "/api/new_game" || url === "/api/load" || (url === "/api/pause" && body && !body.paused)) {
+          const st = JSON.parse(pyHandleApi("GET", "/api/state", "{}"));
+          scheduleWatchIfNeeded(st);
+        }
+        return res;
+      },
+    };
+
+    if (CFG.encrypted) {
+      window.__WEALD_LOCK__ = () => {
+        try { sessionStorage.removeItem(SESSION_PW_KEY); } catch (e) {}
+        try { localStorage.removeItem(LOCAL_PW_KEY); } catch (e) {}
+        window.location.reload();
+      };
+    }
+
+    setStatus("3/3 Launching Weald…", 96);
+
+    const parsed = new DOMParser().parseFromString(bundle.app_html, "text/html");
+    const gateStyle = document.getElementById("weald-gate-style");
+    if (gateStyle) gateStyle.remove();
+
+    if (parsed.title) document.title = parsed.title;
+    for (const styleEl of Array.from(parsed.head.querySelectorAll("style"))) {
+      const copyStyle = document.createElement("style");
+      copyStyle.textContent = styleEl.textContent;
+      document.head.appendChild(copyStyle);
+    }
+
+    document.body.className = parsed.body.className || "";
+    const scripts = Array.from(parsed.body.querySelectorAll("script"));
+    for (const sc of scripts) sc.remove();
+    document.body.innerHTML = parsed.body.innerHTML;
+
+    for (const sc of scripts) {
+      const liveScript = document.createElement("script");
+      liveScript.textContent = sc.textContent;
+      document.body.appendChild(liveScript);
+    }
+    window.scrollTo(0, 0);
+  }
+
+  async function loadPayload() {
+    if (cachedPayload) return cachedPayload;
+    const resp = await fetch(CFG.payloadFile, { cache: "no-store" });
+    if (!resp.ok) throw new Error("Could not fetch game bundle (" + resp.status + ").");
+    cachedPayload = await resp.json();
+    return cachedPayload;
+  }
+
+  async function unlockWithPassword(password, rememberDevice, isAutoAttempt = false) {
+    setError("");
+    btnEl.disabled = true;
+    pwInput.disabled = true;
+    let bundle;
+    try {
+      setStatus("Verifying passphrase…", 12);
+      const raw = await loadPayload();
+      if (CFG.encrypted) {
+        bundle = await decryptEnvelope(raw, password);
+        try { sessionStorage.setItem(SESSION_PW_KEY, password); } catch (e) {}
+        if (rememberDevice) {
+          try { localStorage.setItem(LOCAL_PW_KEY, password); } catch (e) {}
+        }
+      } else {
+        bundle = raw;
+      }
+    } catch (authErr) {
+      const isBadPw = authErr && (authErr.name === "OperationError" || String(authErr.message || "").includes("operation-specific"));
+      if (isBadPw) {
+        try { sessionStorage.removeItem(SESSION_PW_KEY); } catch (e) {}
+        try { localStorage.removeItem(LOCAL_PW_KEY); } catch (e) {}
+        setStatus("", null);
+        progWrap.style.display = "none";
+        if (isAutoAttempt) {
+          pwInput.value = "";
+          setError("Passphrase updated — please enter the new passphrase.");
+        } else {
+          setError("Incorrect passphrase. Please try again.");
+        }
+      } else {
+        setStatus("", null);
+        progWrap.style.display = "none";
+        setError(authErr && authErr.message ? authErr.message : "Failed to unlock Weald.");
+      }
+      btnEl.disabled = false;
+      pwInput.disabled = false;
+      pwInput.focus();
+      pwInput.select();
+      return;
+    }
+
+    // Separate try/catch for Pyodide boot so transient CDN errors preserve valid credentials
+    try {
+      await bootWealdApp(bundle);
+    } catch (bootErr) {
+      setStatus("", null);
+      progWrap.style.display = "none";
+      setError((bootErr && bootErr.message ? bootErr.message : "Failed to start WebAssembly runtime.") + " Please click Unlock again to retry.");
+      btnEl.disabled = false;
+      pwInput.disabled = false;
+    }
+  }
+
+  formEl.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const pw = pwInput.value;
+    if (!pw) return;
+    unlockWithPassword(pw, Boolean(remCb && remCb.checked));
+  });
+  window.__WEALD_GATE_READY__ = true;
+
+  if (!CFG.encrypted) {
+    formEl.style.display = "none";
+    document.getElementById("gate-sub").textContent = "Local unencrypted preview — loading Weald…";
+    unlockWithPassword("", false);
+    return;
+  }
+
+  // Auto-unlock if passphrase was remembered in this session or device
+  let savedPw = null;
+  let fromLocal = false;
+  try { savedPw = sessionStorage.getItem(SESSION_PW_KEY); } catch (e) {}
+  if (!savedPw) {
+    try {
+      savedPw = localStorage.getItem(LOCAL_PW_KEY);
+      fromLocal = Boolean(savedPw);
+    } catch (e) {}
+  }
+  if (savedPw) {
+    pwInput.value = savedPw;
+    if (remCb) remCb.checked = fromLocal;
+    unlockWithPassword(savedPw, fromLocal, true);
+  }
+})();
+</script>
+</body>
+</html>
