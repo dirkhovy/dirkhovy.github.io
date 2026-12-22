@@ -397,6 +397,7 @@ def _handle_api(path: str, body_json: str) -> str:
                 p1_name=body.get("p1_name", ""),
                 p2_name=body.get("p2_name", ""),
                 privacy_curtain=bool(body.get("privacy_curtain", False)),
+                random_drop_in=bool(body.get("random_drop_in", False)),
             )
         elif path == "/api/online_action":
             res = _service.dispatch_online_action(
