@@ -467,6 +467,11 @@ def _handle_api(path: str, body_json: str) -> str:
             res = _service.token_defend()
         elif path == "/api/token_pass":
             res = _service.token_pass()
+        elif path == "/api/token_tap_ability":
+            res = _service.token_activate_tap_ability(
+                token_id=body.get("token_id"),
+                target_enemy_id=body.get("target_enemy_id"),
+            )
         elif path == "/api/token_auto":
             res = _service.token_auto()
         elif path == "/api/recall_token":
