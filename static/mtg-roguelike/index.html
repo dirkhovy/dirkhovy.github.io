@@ -458,7 +458,7 @@ def _handle_api(path: str, body_json: str) -> str:
                 body.get("target_enemy_ids"),
             )
         elif path == "/api/pass_reaction":
-            res = _service.pass_reaction()
+            res = _service.pass_reaction(hold_first_strike=bool(body.get("hold_first_strike", False)))
         elif path == "/api/end_turn":
             res = _service.end_turn()
         elif path == "/api/token_attack":
