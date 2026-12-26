@@ -198,10 +198,11 @@
           } catch (de) {
             continue;
           }
+          var mv = v.toLowerCase();
           if (k === "join" && /^[A-Za-z0-9]{4,8}$/.test(v)) {
             kept.push("join=" + encodeURIComponent(v.toUpperCase()));
-          } else if (k === "mode" && (v === "coop" || v === "pvp")) {
-            kept.push("mode=" + encodeURIComponent(v));
+          } else if (k === "mode" && (mv === "coop" || mv === "pvp")) {
+            kept.push("mode=" + encodeURIComponent(mv));
           }
         }
         var nextSearch = kept.length ? ("?" + kept.join("&")) : "";
@@ -398,6 +399,8 @@ def _handle_api(path: str, body_json: str) -> str:
                 p2_name=body.get("p2_name", ""),
                 privacy_curtain=bool(body.get("privacy_curtain", False)),
                 random_drop_in=bool(body.get("random_drop_in", False)),
+                p1_archetype=body.get("p1_archetype"),
+                p2_archetype=body.get("p2_archetype"),
             )
         elif path == "/api/online_action":
             res = _service.dispatch_online_action(
@@ -537,9 +540,17 @@ def _handle_api(path: str, body_json: str) -> str:
     async function attemptUnlock(username, password, saveSession = true) {
       submitBtn.disabled = true;
       setStatus("Verifying credentials & decrypting vault...", false, 20);
+      let vault;
+      try {
+        vault = await loadVault();
+      } catch (fetchErr) {
+        // Preserve session credentials on transient network failures fetching vault.json
+        setStatus(fetchErr.message || "Failed to load vault. Please refresh to retry.", true);
+        submitBtn.disabled = false;
+        return;
+      }
       let bundle;
       try {
-        const vault = await loadVault();
         bundle = await decryptVault(vault, username, password);
       } catch (authErr) {
         sessionStorage.removeItem(SESSION_KEY);
