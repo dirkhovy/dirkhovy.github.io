@@ -3,6 +3,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="generator" content="Source Themes Academic {{ site.Data.academic.version }}">
 
   {{ $scr := .Scratch }}
@@ -20,18 +21,17 @@
 
 {{ with $superuser_name }}<meta name="author" content="{{ . }}">{{ end }}
 
-{{/* Generate page description. */}}
+{{/* Generate page description (strip HTML such as embedded iframes). */}}
 {{ $desc := "" }}
 {{ if .Params.summary }}
-  {{ $desc = .Params.summary }}
+  {{ $desc = trim (.Params.summary | plainify) " \n\r\t" }}
 {{ else if .Params.abstract }}
-  {{ $desc = .Params.abstract }}
+  {{ $desc = trim (.Params.abstract | plainify) " \n\r\t" }}
 {{ else if .IsPage }}
-  {{ $desc = .Summary }}
-{{ else if site.Params.description }}
-  {{ $desc = site.Params.description }}
-{{ else }}
-  {{ $desc = $superuser_role }}
+  {{ $desc = trim (.Summary | plainify) " \n\r\t" }}
+{{ end }}
+{{ if not $desc }}
+  {{ $desc = site.Params.description | default $superuser_role }}
 {{ end }}
 <meta name="description" content="{{ $desc }}">
 

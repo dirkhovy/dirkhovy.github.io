@@ -5,7 +5,7 @@ title: "Unhumanizing Models"
 event: "WebSci'24 Keynote"
 event_url: 
 location:
-summary: <iframe width="560" height="315" src="https://www.youtube.com/embed/0UGhxVwRmcU" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+summary: <iframe width="560" height="315" src="https://www.youtube-nocookie.com/embed/0UGhxVwRmcU" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>
 abstract: 
 
 
@@ -62,4 +62,4 @@ slides: ""
 #   Otherwise, set `projects = []`.
 projects: []
 ---
-<iframe width="560" height="315" src="https://www.youtube.com/embed/0UGhxVwRmcU" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+<iframe width="560" height="315" src="https://www.youtube-nocookie.com/embed/0UGhxVwRmcU" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>

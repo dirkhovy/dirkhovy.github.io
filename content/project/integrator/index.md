@@ -23,4 +23,4 @@ What if I wrote that “winning an ERC Grant, Dirk Hovy got a sick result?”. T
 🗞️🗞️ Related articles featured in [Corriere Innovazione](https://corriereinnovazione.corriere.it/2021/03/26/professore-che-insegna-algoritmi-linguaggio-senza-pregiudizi-418efdac-8e28-11eb-8542-ee1d410d331e.shtml) and [Bocconi News](https://www.bidsa.unibocconi.eu/wps/wcm/connect/Site/Bidsa/Home/News_Events/ERC+Dirk+Hovy).
 
 
-<iframe width="560" height="315" src="https://www.youtube.com/embed/9NLBOaAyrVg" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+<iframe width="560" height="315" src="https://www.youtube-nocookie.com/embed/9NLBOaAyrVg" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>

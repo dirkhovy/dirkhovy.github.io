@@ -1,0 +1,15 @@
+# Build outputs & cache
+public/
+resources/
+.hugo_build.lock
+
+# OS, editor & local history files
+.DS_Store
+**/.DS_Store
+.history
+**/.history
+.Rhistory
+**/.Rhistory
+*~
+.How_to.txt
+.old_www_aruba.txt

@@ -5,7 +5,7 @@ title: "Before and after chatGPT: chances, changes, and opportunities of large l
 event: "University of Padova – Physics of Data"
 event_url: 
 location:
-summary: <iframe width="560" height="315" src="https://www.youtube.com/embed/GdahMrKth2I" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+summary: <iframe width="560" height="315" src="https://www.youtube-nocookie.com/embed/GdahMrKth2I" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>
 abstract: 
 
 
@@ -62,4 +62,4 @@ slides: ""
 #   Otherwise, set `projects = []`.
 projects: []
 ---
-<iframe width="560" height="315" src="https://www.youtube.com/embed/GdahMrKth2I" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+<iframe width="560" height="315" src="https://www.youtube-nocookie.com/embed/GdahMrKth2I" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>

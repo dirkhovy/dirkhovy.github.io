@@ -5,7 +5,7 @@ title: "Conversations on Sustainable Development: ChatGPT"
 event: "Big Que?tions Little Time Podcast"
 event_url: 
 location:
-summary: <iframe style="border-radius:12px" src="https://open.spotify.com/embed/episode/3sJaASrtIcW994MvYh5j0d?utm_source=generator" width="100%" height="352" frameBorder="0" allowfullscreen="" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>
+summary: <iframe style="border-radius:12px" src="https://open.spotify.com/embed/episode/3sJaASrtIcW994MvYh5j0d?utm_source=generator" width="100%" height="352" frameBorder="0" allowfullscreen="" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>
 abstract: 
 
 
@@ -61,4 +61,4 @@ slides: ""
 #   Otherwise, set `projects = []`.
 projects: []
 ---
-<iframe style="border-radius:12px" src="https://open.spotify.com/embed/episode/3sJaASrtIcW994MvYh5j0d?utm_source=generator" width="100%" height="352" frameBorder="0" allowfullscreen="" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>
+<iframe style="border-radius:12px" src="https://open.spotify.com/embed/episode/3sJaASrtIcW994MvYh5j0d?utm_source=generator" width="100%" height="352" frameBorder="0" allowfullscreen="" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>

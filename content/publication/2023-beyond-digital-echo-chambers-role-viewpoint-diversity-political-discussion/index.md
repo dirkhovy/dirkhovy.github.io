@@ -36,7 +36,7 @@ featured: false
 #   icon_pack: fab
 #   icon: twitter
 
-url_pdf: "https://dl.acm.org/doi/pdf/10.1145/3539597.3570487?casa_token=BSQOnTCE5cIAAAAA:njBNn74CDLXozFZRIbzieIhgONR85VjEBoJ89fkQO_jZA5cW53mX57QBSoFyXTR8vDUtYiGLZ6s"
+url_pdf: "https://dl.acm.org/doi/pdf/10.1145/3539597.3570487"
 url_code:
 url_dataset:
 url_poster:
