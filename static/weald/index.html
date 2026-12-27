@@ -4,6 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="robots" content="noindex, nofollow, noarchive" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://cdn.jsdelivr.net https://*.workers.dev wss://*.workers.dev; worker-src 'self' blob:; object-src 'none'; base-uri 'self'" />
 <title>Weald — Private Playtest</title>
 <style id="weald-gate-style">
   :root {
@@ -206,10 +207,103 @@
 <script id="weald-gate-script">
 (function () {
   "use strict";
-  const CFG = {"encrypted": true, "payloadFile": "payload.enc.json", "relayUrl": "", "pyodideUrls": ["https://cdn.jsdelivr.net/pyodide/v0.28.2/full/", "https://cdn.jsdelivr.net/pyodide/v0.27.4/full/"]};
-  const SESSION_PW_KEY = "weald_gate_session_pw_v1";
-  const LOCAL_PW_KEY = "weald_gate_local_pw_v1";
+  const CFG = {"encrypted": true, "payloadFile": "payload.enc.json", "relayUrl": "", "pyodideUrls": ["https://cdn.jsdelivr.net/pyodide/v0.28.2/full/", "https://cdn.jsdelivr.net/pyodide/v0.27.4/full/"], "pyodideSources": [{"url": "https://cdn.jsdelivr.net/pyodide/v0.28.2/full/", "integrity": ""}, {"url": "https://cdn.jsdelivr.net/pyodide/v0.27.4/full/", "integrity": ""}]};
+  // Legacy plaintext storage keys are purged automatically; non-extractable CryptoKey lives in IndexedDB
+  const LEGACY_SESSION_PW_KEY = "weald_gate_session_pw_v1";
+  const LEGACY_LOCAL_PW_KEY = "weald_gate_local_pw_v1";
+  const TAB_ID_KEY = "weald_gate_tab_id_v1";
+  const KEY_DB_NAME = "weald_gate_keystore_v1";
+  const KEY_STORE_NAME = "keys";
   let cachedPayload = null;
+
+  function getTabKeyId() {
+    try {
+      let tid = sessionStorage.getItem(TAB_ID_KEY);
+      if (!tid) {
+        const bytes = new Uint8Array(12);
+        crypto.getRandomValues(bytes);
+        tid = Array.from(bytes).map((b) => b.toString(16).padStart(2, "0")).join("");
+        sessionStorage.setItem(TAB_ID_KEY, tid);
+      }
+      return "session:" + tid;
+    } catch (e) {
+      return "";
+    }
+  }
+
+  function openKeyDb() {
+    return new Promise((resolve) => {
+      if (!window.indexedDB) { resolve(null); return; }
+      try {
+        const req = window.indexedDB.open(KEY_DB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(KEY_STORE_NAME)) {
+            db.createObjectStore(KEY_STORE_NAME);
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => resolve(null);
+      } catch (e) {
+        resolve(null);
+      }
+    });
+  }
+
+  async function idbGetKey(slotKey) {
+    if (!slotKey) return null;
+    const db = await openKeyDb();
+    if (!db) return null;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(KEY_STORE_NAME, "readonly");
+        const req = tx.objectStore(KEY_STORE_NAME).get(slotKey);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => resolve(null);
+      } catch (e) {
+        resolve(null);
+      }
+    });
+  }
+
+  async function idbPutKey(slotKey, record) {
+    if (!slotKey) return;
+    const db = await openKeyDb();
+    if (!db) return;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(KEY_STORE_NAME, "readwrite");
+        tx.objectStore(KEY_STORE_NAME).put(record, slotKey);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      } catch (e) {
+        resolve();
+      }
+    });
+  }
+
+  async function idbDeleteKeys(slotKeys) {
+    const db = await openKeyDb();
+    if (!db) return;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(KEY_STORE_NAME, "readwrite");
+        const st = tx.objectStore(KEY_STORE_NAME);
+        for (const k of slotKeys) {
+          if (k) st.delete(k);
+        }
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      } catch (e) {
+        resolve();
+      }
+    });
+  }
+
+  function purgeLegacyPlaintextPasswords() {
+    try { sessionStorage.removeItem(LEGACY_SESSION_PW_KEY); } catch (e) {}
+    try { localStorage.removeItem(LEGACY_LOCAL_PW_KEY); } catch (e) {}
+  }
 
   // Ensure trailing slash so relative payload & assets/... resolve under /weald/
   if (!window.location.pathname.endsWith("/") && !window.location.pathname.endsWith(".html")) {
@@ -251,7 +345,7 @@
     return out;
   }
 
-  async function decryptEnvelope(env, password) {
+  async function deriveDecryptionKey(env, password) {
     if (!window.crypto || !window.crypto.subtle) {
       throw new Error("Web Crypto requires HTTPS or http://localhost (do not open via file://).");
     }
@@ -263,7 +357,7 @@
       false,
       ["deriveKey"]
     );
-    const key = await window.crypto.subtle.deriveKey(
+    return window.crypto.subtle.deriveKey(
       {
         name: "PBKDF2",
         salt: b64ToBytes(env.salt),
@@ -275,6 +369,9 @@
       false,
       ["decrypt"]
     );
+  }
+
+  async function decryptWithKey(env, key) {
     const plainBuf = await window.crypto.subtle.decrypt(
       { name: "AES-GCM", iv: b64ToBytes(env.iv) },
       key,
@@ -283,12 +380,19 @@
     return JSON.parse(new TextDecoder().decode(plainBuf));
   }
 
-  function loadScript(src) {
+  async function decryptEnvelope(env, password) {
+    const key = await deriveDecryptionKey(env, password);
+    const bundle = await decryptWithKey(env, key);
+    return { bundle, key };
+  }
+
+  function loadScript(src, integrity = "") {
     return new Promise((resolve, reject) => {
       const s = document.createElement("script");
       s.src = src;
       s.async = true;
       s.crossOrigin = "anonymous";
+      if (integrity) s.integrity = integrity;
       s.onload = () => resolve();
       s.onerror = () => reject(new Error("Failed to load " + src));
       document.head.appendChild(s);
@@ -297,10 +401,14 @@
 
   async function loadPyodideWithFallback() {
     let lastErr = null;
-    for (const baseUrl of CFG.pyodideUrls) {
+    const sources = Array.isArray(CFG.pyodideSources) && CFG.pyodideSources.length
+      ? CFG.pyodideSources
+      : (CFG.pyodideUrls || []).map((url) => ({ url, integrity: "" }));
+    for (const srcItem of sources) {
+      const baseUrl = srcItem.url;
       try {
         if (typeof window.loadPyodide !== "function") {
-          await loadScript(baseUrl + "pyodide.js");
+          await loadScript(baseUrl + "pyodide.js", srcItem.integrity || "");
         }
         return await window.loadPyodide({ indexURL: baseUrl });
       } catch (e) {
@@ -390,7 +498,8 @@
       savedCreds && savedCreds.role === "host" && savedCreds.roomCode && (!hashRoom || savedCreds.roomCode === hashRoom)
     );
     const hasBackupHostForHash = Boolean(
-      !savedCreds && backupCreds && backupCreds.role === "host" && backupCreds.roomCode === hashRoom && backupCreds.token
+      (!savedCreds || savedCreds.roomCode !== hashRoom) &&
+      backupCreds && backupCreds.role === "host" && backupCreds.roomCode === hashRoom && backupCreds.token
     );
     const guestFastBoot = Boolean(relayBase && hashRoom && !isSavedHostForHash && !hasBackupHostForHash);
 
@@ -420,13 +529,13 @@
         pyodide.FS.writeFile(fullPath, content, { encoding: "utf8" });
       }
 
-      // Expose browser localStorage save helpers safely to Python
+      // Expose browser localStorage save helpers safely to Python (propagate quota errors on explicit saves)
       window.__WEALD_STORAGE__ = {
         getItem: (k) => {
           try { return window.localStorage.getItem(k); } catch (e) { return null; }
         },
         setItem: (k, v) => {
-          try { window.localStorage.setItem(k, v); } catch (e) {}
+          window.localStorage.setItem(k, v);
         },
         listKeys: () => {
           try {
@@ -523,6 +632,7 @@ def _weald_switch_seat_ai(seat_name, strategy):
     let hostPendingReset = false;
     let hostPendingAiSwitches = [];
     let lastSeatNameMap = null;
+    let lastExpectedLobbyRev = null;
     let lastGameUid = "";
     const onlineListeners = new Set();
 
@@ -540,7 +650,7 @@ def _weald_switch_seat_ai(seat_name, strategy):
       room: null,
       error: "",
       initialRoomHint: hashRoom,
-      recoverableCreds: (!savedCreds && backupCreds && backupCreds.token) ? backupCreds : null,
+      recoverableCreds: ((!savedCreds || savedCreds.roomCode !== hashRoom) && backupCreds && backupCreds.token) ? backupCreds : null,
     };
 
     function buildInviteUrl(code) {
@@ -621,7 +731,7 @@ def _weald_switch_seat_ai(seat_name, strategy):
         }
         if (pongTimer !== null) return;
         try {
-          sock.send(JSON.stringify({ type: "ping", ts: Date.now() }));
+          sock.send(JSON.stringify({ type: "ping" }));
         } catch (e) {
           try { sock.close(4000, "Heartbeat send failed"); } catch (_) {}
           return;
@@ -640,7 +750,7 @@ def _weald_switch_seat_ai(seat_name, strategy):
       if (pongTimer !== null) return;
       const sock = ws;
       try {
-        sock.send(JSON.stringify({ type: "ping", ts: Date.now() }));
+        sock.send(JSON.stringify({ type: "ping" }));
         pongTimer = setTimeout(() => {
           pongTimer = null;
           if (ws === sock) {
@@ -753,6 +863,8 @@ def _weald_switch_seat_ai(seat_name, strategy):
       hostDirtySync = false;
       hostPendingReset = false;
       hostPendingAiSwitches = [];
+      lastSeatNameMap = null;
+      lastExpectedLobbyRev = null;
       if (!keepCreds) {
         saveOnlineCreds(null, prevCode);
         if (onlineState.recoverableCreds && onlineState.recoverableCreds.roomCode === prevCode) {
@@ -773,10 +885,17 @@ def _weald_switch_seat_ai(seat_name, strategy):
           8000
         );
         if (resp.status === 404) return { ok: false, exists: false, transient: false, error: "Room not found or expired." };
+        if (resp.status === 400) return { ok: false, exists: false, transient: false, error: "Invalid room code." };
+        if (resp.status >= 500 || resp.status === 429) {
+          return { ok: false, exists: true, transient: true, error: "Relay temporarily busy — retrying…" };
+        }
         const info = await resp.json();
+        if (!resp.ok) {
+          return { ok: false, exists: true, transient: true, error: info?.error || "Temporary relay error." };
+        }
         return {
-          ok: Boolean(resp.ok && info && info.exists),
-          exists: Boolean(resp.ok && info && info.exists),
+          ok: Boolean(info && info.exists),
+          exists: Boolean(info && info.exists),
           transient: false,
           status: info?.status || "lobby",
           seatCount: Number(info?.seatCount || 0),
@@ -872,6 +991,14 @@ def _weald_switch_seat_ai(seat_name, strategy):
           } catch (e) {}
 
           if (onlineState.role === "host" && pyHandleApi) {
+            const reconcileRelaySwitchedAi = () => {
+              if (!pySwitchSeatAi || !msg.room || !Array.isArray(msg.room.seats)) return;
+              for (const seatObj of msg.room.seats) {
+                if (seatObj && !seatObj.is_host && seatObj.switched_ai && seatObj.name) {
+                  try { pySwitchSeatAi(seatObj.name, "balanced"); } catch (e) {}
+                }
+              }
+            };
             if (hostPendingReset) {
               hostPendingReset = false;
               hostDirtySync = false;
@@ -882,6 +1009,7 @@ def _weald_switch_seat_ai(seat_name, strategy):
                 const cur = JSON.parse(pyHandleApi("GET", "/api/state", JSON.stringify({ viewer: onlineState.seatName || "" })));
                 if (cur.has_game && cur.online_mode) {
                   // Unconditionally resync authoritative Host state & any AI takeovers after reconnect!
+                  reconcileRelaySwitchedAi();
                   if (hostPendingAiSwitches.length > 0) {
                     const pending = hostPendingAiSwitches.slice();
                     hostPendingAiSwitches = [];
@@ -893,6 +1021,7 @@ def _weald_switch_seat_ai(seat_name, strategy):
                   const extra = (syncType === "game_started")
                     ? {
                         ...(lastSeatNameMap ? { seatNameMap: lastSeatNameMap } : {}),
+                        ...(lastExpectedLobbyRev !== null ? { expectedLobbyRev: lastExpectedLobbyRev } : {}),
                         gameUid: cur.game_uid || lastGameUid || "",
                       }
                     : null;
@@ -906,6 +1035,7 @@ def _weald_switch_seat_ai(seat_name, strategy):
                   }
                   const imp = JSON.parse(pyImportCheckpoint(JSON.stringify(msg.checkpoint)));
                   if (imp && imp.ok) {
+                    reconcileRelaySwitchedAi();
                     pushHostSnapshots("snapshots");
                   } else {
                     onlineState.error = "Could not restore saved room checkpoint.";
@@ -1093,7 +1223,7 @@ def _weald_switch_seat_ai(seat_name, strategy):
       createRoom: async (hostName, ability = null) => {
         if (!relayBase) return { ok: false, error: "Online relay is not configured for this build." };
         if (!onlineState.hasPyodide) return { ok: false, error: "Reload into Host mode to create a new room." };
-        sessionOpEpoch += 1;
+        const opEpoch = ++sessionOpEpoch;
         if (pyHandleApi) {
           try { pyHandleApi("POST", "/api/stop", "{}"); } catch (e) {}
         }
@@ -1102,7 +1232,13 @@ def _weald_switch_seat_ai(seat_name, strategy):
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ hostName: hostName || "Host", ability: ability || null }),
         }, 10000);
+        if (opEpoch !== sessionOpEpoch) {
+          return { ok: false, error: "Superseded by a newer room action." };
+        }
         const data = await resp.json();
+        if (opEpoch !== sessionOpEpoch) {
+          return { ok: false, error: "Superseded by a newer room action." };
+        }
         if (!resp.ok || !data.ok) {
           return { ok: false, error: data.error || "Could not create room." };
         }
@@ -1120,11 +1256,14 @@ def _weald_switch_seat_ai(seat_name, strategy):
         if (!relayBase) return { ok: false, error: "Online relay is not configured for this build." };
         const code = String(rawCode || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
         if (code.length < 4) return { ok: false, error: "Enter a valid 6-character room code." };
-        sessionOpEpoch += 1;
+        const opEpoch = ++sessionOpEpoch;
         if (pyHandleApi) {
           try { pyHandleApi("POST", "/api/stop", "{}"); } catch (e) {}
         }
         const info = await probeRoomInfo(code);
+        if (opEpoch !== sessionOpEpoch) {
+          return { ok: false, error: "Superseded by a newer room action." };
+        }
         if (!info.exists) {
           return { ok: false, error: info.error || "Room not found or expired." };
         }
@@ -1172,13 +1311,33 @@ def _weald_switch_seat_ai(seat_name, strategy):
       updateSeat: (fields) => sendWs({ type: "seat_update", ...(fields || {}) }),
       updateLobby: (fields) => sendWs({ type: "lobby_update", ...(fields || {}) }),
       updateBotOp: (botOp) => sendWs({ type: "lobby_update", bot_op: botOp }),
-      kickSeat: (seatId) => sendWs({ type: "kick_seat", seatId }),
+      kickSeat: (seatId) => {
+        if (
+          onlineState.role === "host" &&
+          onlineState.room &&
+          onlineState.room.status === "playing" &&
+          pySwitchSeatAi &&
+          Array.isArray(onlineState.room.seats)
+        ) {
+          const sObj = onlineState.room.seats.find((s) => s.seat_id === seatId);
+          if (sObj && !sObj.is_host && sObj.name) {
+            try {
+              const res = JSON.parse(pySwitchSeatAi(sObj.name, "balanced"));
+              if (res && res.ok) pushHostSnapshots("snapshots");
+            } catch (e) {}
+          }
+        }
+        return sendWs({ type: "kick_seat", seatId });
+      },
       startOnlineGame: async () => {
         if (onlineState.role !== "host" || !onlineState.room || !pyHandleApi) {
           return { ok: false, error: "Only the room host can start the game." };
         }
         if (!ws || ws.readyState !== WebSocket.OPEN || !wsAuthed) {
           return { ok: false, error: "Not connected to room — wait for reconnection before starting." };
+        }
+        if (pendingStartResolver) {
+          return { ok: false, error: "Game start already in progress." };
         }
         const seats = onlineState.room.seats || [];
         const lob = onlineState.room.lobby || {};
@@ -1220,6 +1379,7 @@ def _weald_switch_seat_ai(seat_name, strategy):
         hostPendingReset = false;
         lastSeatNameMap = seatNameMap;
         const expectedLobbyRev = onlineState.room.lobby_rev;
+        lastExpectedLobbyRev = expectedLobbyRev;
         const startAckPromise = new Promise((resolve) => {
           const timer = setTimeout(() => {
             if (pendingStartResolver === done) pendingStartResolver = null;
@@ -1296,9 +1456,18 @@ def _weald_switch_seat_ai(seat_name, strategy):
             sendWs({ type: "leave_seat" });
             await closedPromise;
           } else if (role === "host") {
+            const closedPromise = new Promise((resolve) => {
+              const t = setTimeout(resolve, 450);
+              const origClose = activeSock.onclose;
+              activeSock.onclose = (ev) => {
+                clearTimeout(t);
+                if (typeof origClose === "function") origClose(ev);
+                resolve();
+              };
+            });
             manualClose = true;
             sendWs({ type: "host_close_room" });
-            await new Promise((r) => setTimeout(r, 180));
+            await closedPromise;
           }
         }
         clearRoomSessionState("", false);
@@ -1435,9 +1604,10 @@ def _weald_switch_seat_ai(seat_name, strategy):
     }
 
     if (CFG.encrypted) {
-      window.__WEALD_LOCK__ = () => {
-        try { sessionStorage.removeItem(SESSION_PW_KEY); } catch (e) {}
-        try { localStorage.removeItem(LOCAL_PW_KEY); } catch (e) {}
+      window.__WEALD_LOCK__ = async () => {
+        purgeLegacyPlaintextPasswords();
+        try { await idbDeleteKeys([getTabKeyId(), "device"]); } catch (e) {}
+        try { sessionStorage.removeItem(TAB_ID_KEY); } catch (e) {}
         try { sessionStorage.removeItem(ONLINE_CRED_KEY); } catch (e) {}
         clearRoomBackupCreds("");
         window.location.reload();
@@ -1478,7 +1648,7 @@ def _weald_switch_seat_ai(seat_name, strategy):
     return cachedPayload;
   }
 
-  async function unlockWithPassword(password, rememberDevice, isAutoAttempt = false) {
+  async function unlockWithPassword(password, rememberDevice, isAutoAttempt = false, cachedCryptoKey = null) {
     setError("");
     btnEl.disabled = true;
     pwInput.disabled = true;
@@ -1487,10 +1657,19 @@ def _weald_switch_seat_ai(seat_name, strategy):
       setStatus("Verifying passphrase…", 12);
       const raw = await loadPayload();
       if (CFG.encrypted) {
-        bundle = await decryptEnvelope(raw, password);
-        try { sessionStorage.setItem(SESSION_PW_KEY, password); } catch (e) {}
+        let usedKey = cachedCryptoKey;
+        if (usedKey) {
+          bundle = await decryptWithKey(raw, usedKey);
+        } else {
+          const res = await decryptEnvelope(raw, password);
+          bundle = res.bundle;
+          usedKey = res.key;
+        }
+        purgeLegacyPlaintextPasswords();
+        const keyRecord = { key: usedKey, salt: raw.salt, iterations: raw.iterations, savedAt: Date.now() };
+        await idbPutKey(getTabKeyId(), keyRecord);
         if (rememberDevice) {
-          try { localStorage.setItem(LOCAL_PW_KEY, password); } catch (e) {}
+          await idbPutKey("device", keyRecord);
         }
       } else {
         bundle = raw;
@@ -1498,8 +1677,8 @@ def _weald_switch_seat_ai(seat_name, strategy):
     } catch (authErr) {
       const isBadPw = authErr && (authErr.name === "OperationError" || String(authErr.message || "").includes("operation-specific"));
       if (isBadPw) {
-        try { sessionStorage.removeItem(SESSION_PW_KEY); } catch (e) {}
-        try { localStorage.removeItem(LOCAL_PW_KEY); } catch (e) {}
+        purgeLegacyPlaintextPasswords();
+        await idbDeleteKeys([getTabKeyId(), "device"]);
         setStatus("", null);
         progWrap.style.display = "none";
         if (isAutoAttempt) {
@@ -1557,21 +1736,40 @@ def _weald_switch_seat_ai(seat_name, strategy):
     return;
   }
 
-  // Auto-unlock if passphrase was remembered in this session or device
-  let savedPw = null;
-  let fromLocal = false;
-  try { savedPw = sessionStorage.getItem(SESSION_PW_KEY); } catch (e) {}
-  if (!savedPw) {
+  // Auto-unlock using non-extractable CryptoKey stored in IndexedDB (migrating any legacy plaintext storage)
+  (async () => {
     try {
-      savedPw = localStorage.getItem(LOCAL_PW_KEY);
-      fromLocal = Boolean(savedPw);
-    } catch (e) {}
-  }
-  if (savedPw) {
-    pwInput.value = savedPw;
-    if (remCb) remCb.checked = fromLocal;
-    unlockWithPassword(savedPw, fromLocal, true);
-  }
+      const env = await loadPayload();
+      const tabRec = await idbGetKey(getTabKeyId());
+      if (tabRec && tabRec.key && tabRec.salt === env.salt && tabRec.iterations === env.iterations) {
+        unlockWithPassword("", false, true, tabRec.key);
+        return;
+      }
+      const devRec = await idbGetKey("device");
+      if (devRec && devRec.key && devRec.salt === env.salt && devRec.iterations === env.iterations) {
+        if (remCb) remCb.checked = true;
+        unlockWithPassword("", true, true, devRec.key);
+        return;
+      }
+      // One-time migration from legacy plaintext storage -> non-extractable CryptoKey
+      let legacyPw = null;
+      let fromLocal = false;
+      try { legacyPw = sessionStorage.getItem(LEGACY_SESSION_PW_KEY); } catch (e) {}
+      if (!legacyPw) {
+        try {
+          legacyPw = localStorage.getItem(LEGACY_LOCAL_PW_KEY);
+          fromLocal = Boolean(legacyPw);
+        } catch (e) {}
+      }
+      if (legacyPw) {
+        purgeLegacyPlaintextPasswords();
+        if (remCb) remCb.checked = fromLocal;
+        unlockWithPassword(legacyPw, fromLocal, true);
+      }
+    } catch (e) {
+      // Leave password form ready for manual entry
+    }
+  })();
 })();
 </script>
 </body>
