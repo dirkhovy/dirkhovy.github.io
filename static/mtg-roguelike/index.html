@@ -399,6 +399,11 @@ def _strict_opt_str(val, name: str):
         return val
     raise ValueError(f"{name} must be a string.")
 
+def _strict_int(val, name: str):
+    if isinstance(val, bool) or not isinstance(val, int):
+        raise ValueError(f"{name} must be an integer.")
+    return val
+
 def _strict_opt_str_list(val, name: str):
     if val is None:
         return None
@@ -436,6 +441,29 @@ def _handle_api(path: str, body_json: str) -> str:
             res = _service.get_online_states()
         elif path == "/api/draft":
             res = _service.draft_card(body["index"], body.get("player_name"), body.get("replace_name"))
+        elif path == "/api/treasure_sell_pack":
+            res = _service.treasure_sell_pack()
+        elif path == "/api/treasure_swap_card":
+            res = _service.treasure_swap_card(_strict_int(body.get("index"), "index"))
+        elif path == "/api/treasure_redraw_pack":
+            res = _service.treasure_redraw_pack(
+                category=_strict_opt_str(body.get("category"), "category")
+            )
+        elif path == "/api/treasure_add_card":
+            res = _service.treasure_add_card()
+        elif path == "/api/treasure_double_draft":
+            res = _service.treasure_double_draft()
+        elif path == "/api/treasure_cleanse":
+            res = _service.treasure_cleanse(
+                _strict_opt_str(body.get("card_name"), "card_name") or "",
+                player_id=_strict_opt_str(body.get("player_id"), "player_id"),
+            )
+        elif path == "/api/treasure_buy_reroll":
+            res = _service.treasure_buy_reroll()
+        elif path == "/api/treasure_buy_prep":
+            res = _service.treasure_buy_prep(
+                _strict_opt_str(body.get("prep_id"), "prep_id") or ""
+            )
         elif path == "/api/set_player_name":
             res = _service.set_player_name(body.get("name", ""), body.get("player_id"))
         elif path == "/api/pvp_draw":
