@@ -387,9 +387,30 @@ def _rel_assets(obj, parent_key=None):
         return "assets/" + obj[len("/assets/"):]
     return obj
 
+def _strict_bool(val, name: str) -> bool:
+    if isinstance(val, bool):
+        return val
+    raise ValueError(f"{name} must be a boolean.")
+
+def _strict_opt_str(val, name: str):
+    if val is None:
+        return None
+    if isinstance(val, str) and len(val) <= 64:
+        return val
+    raise ValueError(f"{name} must be a string.")
+
+def _strict_opt_str_list(val, name: str):
+    if val is None:
+        return None
+    if not isinstance(val, list) or len(val) > 32 or any(not isinstance(x, str) or len(x) > 64 for x in val):
+        raise ValueError(f"{name} must be a list of strings.")
+    return val
+
 def _handle_api(path: str, body_json: str) -> str:
     try:
         body = json.loads(body_json) if body_json else {}
+        if not isinstance(body, dict):
+            raise ValueError("Request body must be a JSON object.")
         if path == "/api/state":
             res = _service.get_state()
         elif path == "/api/configure_run":
@@ -397,15 +418,18 @@ def _handle_api(path: str, body_json: str) -> str:
                 mode=body.get("mode", "solo"),
                 p1_name=body.get("p1_name", ""),
                 p2_name=body.get("p2_name", ""),
-                privacy_curtain=bool(body.get("privacy_curtain", False)),
-                random_drop_in=bool(body.get("random_drop_in", False)),
+                privacy_curtain=_strict_bool(body.get("privacy_curtain", False), "privacy_curtain"),
+                random_drop_in=_strict_bool(body.get("random_drop_in", False), "random_drop_in"),
                 p1_archetype=body.get("p1_archetype"),
                 p2_archetype=body.get("p2_archetype"),
             )
         elif path == "/api/online_action":
+            raw_sub = body.get("body")
+            if raw_sub is not None and not isinstance(raw_sub, dict):
+                raise ValueError("Online action body must be a JSON object.")
             res = _service.dispatch_online_action(
                 str(body["path"]),
-                dict(body.get("body") or {}),
+                dict(raw_sub or {}),
                 str(body["actor_id"]),
             )
         elif path == "/api/online_sync":
@@ -448,20 +472,29 @@ def _handle_api(path: str, body_json: str) -> str:
             res = _service.assign_reflect(body["enemy_id"])
         elif path == "/api/freeze":
             res = _service.assign_freeze(body["enemy_id"])
+        elif path == "/api/copy_target":
+            res = _service.assign_copy_target(
+                target_id=_strict_opt_str(body.get("target_id"), "target_id"),
+                target_ids=_strict_opt_str_list(body.get("target_ids"), "target_ids"),
+                second_target_id=_strict_opt_str(body.get("second_target_id"), "second_target_id"),
+                skip=_strict_bool(body.get("skip", False), "skip"),
+            )
         elif path == "/api/cast":
             res = _service.cast_spell(
                 body["spell_name"],
-                body.get("target_enemy_id"),
-                body.get("target_ally_id"),
+                _strict_opt_str(body.get("target_enemy_id"), "target_enemy_id"),
+                _strict_opt_str(body.get("target_ally_id"), "target_ally_id"),
                 body.get("x_value"),
-                body.get("second_target_id"),
-                body.get("mode_id"),
-                bool(body.get("kicked", False)),
-                bool(body.get("overloaded", False)),
-                body.get("target_enemy_ids"),
+                _strict_opt_str(body.get("second_target_id"), "second_target_id"),
+                _strict_opt_str(body.get("mode_id"), "mode_id"),
+                _strict_bool(body.get("kicked", False), "kicked"),
+                _strict_bool(body.get("overloaded", False), "overloaded"),
+                _strict_opt_str_list(body.get("target_enemy_ids"), "target_enemy_ids"),
             )
         elif path == "/api/pass_reaction":
-            res = _service.pass_reaction(hold_first_strike=bool(body.get("hold_first_strike", False)))
+            res = _service.pass_reaction(
+                hold_first_strike=_strict_bool(body.get("hold_first_strike", False), "hold_first_strike")
+            )
         elif path == "/api/end_turn":
             res = _service.end_turn()
         elif path == "/api/token_attack":
