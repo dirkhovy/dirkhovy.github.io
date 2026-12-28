@@ -180,13 +180,15 @@
 
   <script>
   (function () {
-    // Pure-ES5 safety net: immediately scrub any query-string credentials while preserving safe Online Room invite params (?join=CODE&mode=coop|pvp).
+    // Pure-ES5 safety net: immediately scrub any query-string credentials while preserving safe Online Room invite (?join=CODE&mode=...) and Beat-My-Run challenge (?seed=...&mode=...&arch=...&by=...&b=...) params.
     try {
       if (window.location && window.location.search && window.history && window.history.replaceState) {
         var rawQs = window.location.search.slice(1);
         var parts = rawQs ? rawQs.split("&") : [];
+        var maxParts = parts.length > 32 ? 32 : parts.length;
         var kept = [];
-        for (var i = 0; i < parts.length; i++) {
+        var seen = {};
+        for (var i = 0; i < maxParts; i++) {
           var eq = parts[i].indexOf("=");
           var rawK = eq >= 0 ? parts[i].slice(0, eq) : parts[i];
           var rawV = eq >= 0 ? parts[i].slice(eq + 1) : "";
@@ -198,11 +200,32 @@
           } catch (de) {
             continue;
           }
+          if (!k || Object.prototype.hasOwnProperty.call(seen, k)) continue;
           var mv = v.toLowerCase();
           if (k === "join" && /^[A-Za-z0-9]{4,8}$/.test(v)) {
+            seen[k] = true;
             kept.push("join=" + encodeURIComponent(v.toUpperCase()));
-          } else if (k === "mode" && (mv === "coop" || mv === "pvp")) {
+          } else if (k === "mode" && (mv === "solo" || mv === "coop" || mv === "pvp")) {
+            seen[k] = true;
             kept.push("mode=" + encodeURIComponent(mv));
+          } else if (k === "seed" && /^[A-Za-z0-9-]{4,19}$/.test(v)) {
+            seen[k] = true;
+            kept.push("seed=" + encodeURIComponent(v.toUpperCase()));
+          } else if ((k === "arch" || k === "arch2") && (mv === "warrior" || mv === "rogue" || mv === "mage")) {
+            seen[k] = true;
+            kept.push(k + "=" + encodeURIComponent(mv));
+          } else if (k === "drop" && v === "1") {
+            seen[k] = true;
+            kept.push("drop=1");
+          } else if (k === "by") {
+            var cleanBy = v.replace(/[<>"'\x00-\x1f\x7f-\x9f\u2028-\u202e\u2066-\u2069]/g, "").replace(/\s+/g, " ").replace(/^\s+|\s+$/g, "").slice(0, 48);
+            if (cleanBy) {
+              seen[k] = true;
+              kept.push("by=" + encodeURIComponent(cleanBy));
+            }
+          } else if (k === "b" && /^[ved]\.[0-9]{1,3}\.[0-9]{1,4}\.[0-9]{1,5}\.[0-9]{1,4}$/.test(mv)) {
+            seen[k] = true;
+            kept.push("b=" + encodeURIComponent(mv));
           }
         }
         var nextSearch = kept.length ? ("?" + kept.join("&")) : "";
@@ -411,6 +434,25 @@ def _strict_opt_str_list(val, name: str):
         raise ValueError(f"{name} must be a list of strings.")
     return val
 
+def _strict_opt_dict(val, name: str):
+    if val is None:
+        return None
+    if not isinstance(val, dict) or len(val) > 24:
+        raise ValueError(f"{name} must be a JSON object.")
+    cleaned = {}
+    for k, v in val.items():
+        if not isinstance(k, str) or len(k) > 32:
+            raise ValueError(f"{name} contains an invalid key.")
+        if v is None or isinstance(v, bool):
+            cleaned[k] = v
+        elif isinstance(v, int) and abs(v) <= 1000000:
+            cleaned[k] = v
+        elif isinstance(v, str) and len(v) <= 64:
+            cleaned[k] = v
+        else:
+            raise ValueError(f"{name}.{k} must be a bounded primitive value.")
+    return cleaned
+
 def _handle_api(path: str, body_json: str) -> str:
     try:
         body = json.loads(body_json) if body_json else {}
@@ -427,6 +469,8 @@ def _handle_api(path: str, body_json: str) -> str:
                 random_drop_in=_strict_bool(body.get("random_drop_in", False), "random_drop_in"),
                 p1_archetype=body.get("p1_archetype"),
                 p2_archetype=body.get("p2_archetype"),
+                run_seed=_strict_opt_str(body.get("run_seed"), "run_seed"),
+                beat_challenge=_strict_opt_dict(body.get("beat_challenge"), "beat_challenge"),
             )
         elif path == "/api/online_action":
             raw_sub = body.get("body")
