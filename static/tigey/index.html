@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; object-src 'none'; base-uri 'self';">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Tigey Meeowy">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="theme-color" content="#FFF6E5">
+  <title>Tigey Meeowy</title>
+  <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png">
+  <link rel="icon" type="image/png" href="./icon-180.png">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div id="app" class="app">
+    <!-- Top Header Bar -->
+    <header class="top-bar" role="banner">
+      <div class="top-left">
+        <div class="brand-badge" id="brand-badge" aria-label="Tigey Meeowy">
+          <span class="brand-icon" id="brand-tigey-icon"></span>
+        </div>
+        <div class="level-pill" id="level-pill" aria-label="Step Difficulty">
+          <span class="level-pips" id="level-pips"></span>
+          <span class="level-number" id="level-number">2</span>
+        </div>
+        <div class="score-pill" id="score-pill" aria-label="Stars Collected">
+          <span class="score-star-icon" id="score-star-icon"></span>
+          <span class="score-count" id="score-count">0</span>
+        </div>
+        <div class="streak-pill hidden" id="streak-pill" aria-label="Win Streak">
+          <span class="streak-icon" id="streak-icon"></span>
+          <span class="streak-count" id="streak-count">0</span>
+        </div>
+      </div>
+
+      <div class="top-right">
+        <button type="button" class="icon-btn album-btn" id="btn-album" aria-label="Friend Album">
+          <span class="btn-svg" id="icon-album"></span>
+          <span class="badge-dot hidden" id="album-badge-dot"></span>
+        </button>
+        <button type="button" class="icon-btn builder-btn" id="btn-builder" aria-label="Build a Maze">
+          <span class="btn-svg" id="icon-builder"></span>
+        </button>
+        <button type="button" class="icon-btn mute-btn" id="btn-mute" aria-label="Toggle Sound">
+          <span class="btn-svg" id="icon-mute"></span>
+        </button>
+        <button type="button" class="icon-btn parent-btn" id="btn-parent" aria-label="Parent Menu (Hold 2 seconds)">
+          <svg class="hold-ring" viewBox="0 0 48 48" aria-hidden="true">
+            <circle class="hold-ring-bg" cx="24" cy="24" r="20"></circle>
+            <circle class="hold-ring-fill" id="parent-hold-ring" cx="24" cy="24" r="20"></circle>
+          </svg>
+          <span class="btn-svg" id="icon-parent"></span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Play Workspace -->
+    <main class="main-area" id="play-view">
+      <!-- Board Pane -->
+      <section class="board-pane" id="board-pane" aria-label="Maze Board">
+        <div class="custom-banner hidden" id="custom-play-banner">
+          <button type="button" class="mini-pill-btn" id="btn-exit-custom" aria-label="Back to Adventure">
+            <span class="btn-svg" id="icon-exit-custom"></span>
+          </button>
+          <button type="button" class="mini-pill-btn builder-return-btn" id="btn-edit-custom" aria-label="Back to Builder">
+            <span class="btn-svg" id="icon-edit-custom"></span>
+          </button>
+        </div>
+        <div class="board-stage" id="board-stage">
+          <div class="board-frame" id="board-frame">
+            <div class="board-svg-wrap" id="board-svg-wrap"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Controls Pane -->
+      <section class="controls-pane" id="controls-pane" aria-label="Controls">
+        <!-- Command Tray -->
+        <div class="tray-card">
+          <div class="tray-slots" id="tray-slots" role="list" aria-label="Command Queue"></div>
+        </div>
+
+        <!-- Inline Mini-Menu Popover for Editing a Placed Card -->
+        <div class="card-popover hidden" id="card-popover" role="dialog" aria-label="Edit Command Card">
+          <div class="popover-row" id="popover-replace-row"></div>
+          <div class="popover-actions" id="popover-actions-row"></div>
+        </div>
+
+        <!-- Command Palette -->
+        <div class="palette-card">
+          <div class="palette-row" id="palette-row" aria-label="Add Commands">
+            <button type="button" class="cmd-btn cmd-left" data-cmd="LEFT" id="pal-LEFT" aria-label="Left"></button>
+            <button type="button" class="cmd-btn cmd-up" data-cmd="UP" id="pal-UP" aria-label="Up"></button>
+            <button type="button" class="cmd-btn cmd-down" data-cmd="DOWN" id="pal-DOWN" aria-label="Down"></button>
+            <button type="button" class="cmd-btn cmd-right" data-cmd="RIGHT" id="pal-RIGHT" aria-label="Right"></button>
+            <button type="button" class="cmd-btn cmd-fire" data-cmd="FIRE" id="pal-FIRE" aria-label="Fire"></button>
+          </div>
+        </div>
+
+        <!-- Action Controls -->
+        <div class="action-card">
+          <div class="action-primary">
+            <button type="button" class="act-btn act-play" id="btn-play" aria-label="Play Sequence"></button>
+            <button type="button" class="act-btn act-step" id="btn-step" aria-label="Step One Command"></button>
+            <button type="button" class="act-btn act-undo" id="btn-undo" aria-label="Undo Last Command"></button>
+            <button type="button" class="act-btn act-hint" id="btn-hint" aria-label="Hint">
+              <span class="btn-svg" id="icon-hint"></span>
+              <span class="hint-tier-dots" id="hint-tier-dots"></span>
+            </button>
+          </div>
+          <div class="action-danger">
+            <button type="button" class="act-btn act-clear" id="btn-clear" aria-label="Clear Queue">
+              <span class="btn-svg" id="icon-clear"></span>
+              <span class="clear-confirm-badge hidden" id="clear-confirm-badge">×2</span>
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Build a Maze Workspace -->
+    <main class="main-area builder-view hidden" id="builder-view" aria-label="Build a Maze">
+      <section class="board-pane" id="builder-board-pane">
+        <div class="board-stage" id="builder-board-stage">
+          <div class="board-frame builder-frame" id="builder-board-frame">
+            <div class="board-svg-wrap" id="builder-svg-wrap"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="controls-pane builder-controls">
+        <!-- Status + Grid Size -->
+        <div class="builder-card builder-status-card">
+          <div class="builder-status-pill" id="builder-status-pill">
+            <span class="builder-status-icon" id="builder-status-icon"></span>
+            <span class="builder-status-steps" id="builder-status-steps"></span>
+          </div>
+          <div class="builder-size-row" id="builder-size-row">
+            <button type="button" class="size-btn" data-size="4x3" id="size-4x3" aria-label="Small 4 by 3"></button>
+            <button type="button" class="size-btn" data-size="5x4" id="size-5x4" aria-label="Medium 5 by 4"></button>
+            <button type="button" class="size-btn" data-size="6x5" id="size-6x5" aria-label="Large 6 by 5"></button>
+          </div>
+        </div>
+
+        <!-- Tile Painter Tools -->
+        <div class="builder-card">
+          <div class="painter-row" id="painter-row">
+            <button type="button" class="tool-btn" data-tool="START" id="tool-START" aria-label="Place Tigey Start"></button>
+            <button type="button" class="tool-btn" data-tool="GOAL" id="tool-GOAL" aria-label="Place Rainbow Goal"></button>
+            <button type="button" class="tool-btn" data-tool="WALL" id="tool-WALL" aria-label="Place Stone Wall"></button>
+            <button type="button" class="tool-btn" data-tool="FIREABLE" id="tool-FIREABLE" aria-label="Place Fireable Obstacle"></button>
+            <button type="button" class="tool-btn" data-tool="FLOOR" id="tool-FLOOR" aria-label="Eraser"></button>
+          </div>
+        </div>
+
+        <!-- Saved Custom Mazes Strip -->
+        <div class="builder-card">
+          <div class="saved-slots-row" id="saved-slots-row"></div>
+        </div>
+
+        <!-- Builder Actions -->
+        <div class="builder-card builder-actions-card">
+          <button type="button" class="act-btn act-play builder-play-btn" id="btn-builder-play" aria-label="Play Custom Maze"></button>
+          <button type="button" class="act-btn builder-clear-btn" id="btn-builder-clear" aria-label="Reset Builder Board"></button>
+          <button type="button" class="act-btn builder-back-btn" id="btn-builder-back" aria-label="Close Builder"></button>
+        </div>
+      </section>
+    </main>
+
+    <!-- Win Celebration Banner (Non-blocking over bottom/corner while confetti falls) -->
+    <div class="win-overlay hidden" id="win-overlay" role="dialog" aria-label="Level Complete">
+      <div class="win-card" id="win-card">
+        <div class="win-stars" id="win-stars"></div>
+        <div class="win-unlock hidden" id="win-unlock">
+          <div class="win-unlock-art" id="win-unlock-art"></div>
+          <div class="win-unlock-sparkle" id="win-unlock-sparkle"></div>
+        </div>
+        <div class="win-actions">
+          <button type="button" class="win-btn win-replay" id="btn-win-replay" aria-label="Play Again"></button>
+          <button type="button" class="win-btn win-next" id="btn-win-next" aria-label="Next Maze"></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Reduced Motion Static Sparkle Burst -->
+    <div class="reduced-burst hidden" id="reduced-burst" aria-hidden="true"></div>
+
+    <!-- Full-screen Confetti Canvas (pointer-events: none) -->
+    <canvas id="confetti-canvas" class="confetti-canvas" aria-hidden="true"></canvas>
+
+    <!-- Friend Album Modal / Drawer -->
+    <div class="modal-backdrop hidden" id="album-modal" role="dialog" aria-label="Friend Album">
+      <div class="modal-panel album-panel">
+        <div class="modal-header">
+          <div class="modal-title-group">
+            <span class="modal-title-icon" id="album-header-icon"></span>
+            <span class="album-progress-pill" id="album-progress-pill">0 / 6</span>
+          </div>
+          <button type="button" class="modal-close-btn" id="btn-close-album" aria-label="Close Friend Album"></button>
+        </div>
+        <div class="album-grid" id="album-grid"></div>
+      </div>
+    </div>
+
+    <!-- Hidden Parent Menu Modal -->
+    <div class="modal-backdrop hidden" id="parent-modal" role="dialog" aria-label="Parent Settings">
+      <div class="modal-panel parent-panel">
+        <div class="modal-header">
+          <h2 class="parent-title">Parent Controls</h2>
+          <button type="button" class="modal-close-btn" id="btn-close-parent" aria-label="Close Parent Controls"></button>
+        </div>
+        <div class="parent-body">
+          <div class="setting-group">
+            <div class="setting-label">Step Difficulty</div>
+            <div class="seg-row" id="parent-steps-row">
+              <button type="button" class="seg-btn" data-step="auto">Auto 2→8</button>
+              <button type="button" class="seg-btn" data-step="2">2</button>
+              <button type="button" class="seg-btn" data-step="3">3</button>
+              <button type="button" class="seg-btn" data-step="4">4</button>
+              <button type="button" class="seg-btn" data-step="5">5</button>
+              <button type="button" class="seg-btn" data-step="6">6</button>
+              <button type="button" class="seg-btn" data-step="7">7</button>
+              <button type="button" class="seg-btn" data-step="8">8</button>
+            </div>
+          </div>
+
+          <div class="setting-group setting-inline">
+            <div class="setting-label">Fireable Obstacles (Ice / Vines)</div>
+            <button type="button" class="toggle-btn" id="toggle-fire">ON</button>
+          </div>
+
+          <div class="setting-group">
+            <div class="setting-label">Repeat Badges (×2 / ×3)</div>
+            <div class="seg-row" id="parent-repeat-row">
+              <button type="button" class="seg-btn" data-repeat="off">Off</button>
+              <button type="button" class="seg-btn" data-repeat="auto">Steps 7–8</button>
+              <button type="button" class="seg-btn" data-repeat="on">Always On</button>
+            </div>
+          </div>
+
+          <div class="setting-group">
+            <div class="setting-label">Playback Speed</div>
+            <div class="seg-row" id="parent-speed-row">
+              <button type="button" class="seg-btn" data-speed="slow">Slow</button>
+              <button type="button" class="seg-btn" data-speed="normal">Normal</button>
+              <button type="button" class="seg-btn" data-speed="fast">Fast</button>
+            </div>
+          </div>
+
+          <div class="setting-group">
+            <div class="setting-label">Obstacle Style</div>
+            <div class="seg-row" id="parent-theme-row">
+              <button type="button" class="seg-btn" data-theme="auto">Alternate</button>
+              <button type="button" class="seg-btn" data-theme="ice">Ice</button>
+              <button type="button" class="seg-btn" data-theme="vines">Vines</button>
+            </div>
+          </div>
+
+          <div class="setting-group setting-inline">
+            <div class="setting-label">Sound FX</div>
+            <button type="button" class="toggle-btn" id="toggle-sound">ON</button>
+          </div>
+
+          <div class="setting-group setting-inline">
+            <div class="setting-label">Reduced Motion</div>
+            <button type="button" class="toggle-btn" id="toggle-motion">OFF</button>
+          </div>
+
+          <div class="parent-footer-actions">
+            <button type="button" class="parent-action-btn primary" id="btn-parent-new-maze">New Maze</button>
+            <button type="button" class="parent-action-btn danger" id="btn-parent-reset">Reset Progress</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script defer src="./maze-engine.js"></script>
+  <script defer src="./audio.js"></script>
+  <script defer src="./storage.js"></script>
+  <script defer src="./art.js"></script>
+  <script defer src="./confetti.js"></script>
+  <script defer src="./app.js"></script>
+</body>
+</html>
