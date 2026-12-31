@@ -1,7 +1,7 @@
 /* Tigey Meeowy — Relative-Scope Offline Service Worker
  * Legacy Safari (iOS 11.3+) compatible ES5 Promise syntax (no async/await, ?., ??).
  */
-var CACHE_NAME = 'tigey-v1';
+var CACHE_NAME = 'tigey-v2';
 var PRECACHE_ASSETS = [
   './',
   './index.html',

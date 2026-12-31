@@ -1,0 +1,18 @@
+CACHE MANIFEST
+# tigey-v2
+
+CACHE:
+./
+./index.html
+./manifest.webmanifest
+./styles.css
+./maze-engine.js
+./audio.js
+./storage.js
+./art.js
+./confetti.js
+./app.js
+./icon-180.png
+
+NETWORK:
+*
