@@ -2,7 +2,7 @@
 <html lang="en" manifest="./tigey.appcache">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'sha256-T8rNlBPZKlS5azRry3CBndyujYPfJKQA97jmGE5yYIk='; object-src 'none'; base-uri 'self';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; media-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'sha256-T8rNlBPZKlS5azRry3CBndyujYPfJKQA97jmGE5yYIk='; object-src 'none'; base-uri 'self';">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Tigey Meeowy">
@@ -265,7 +265,10 @@
 
           <div class="setting-group setting-inline">
             <div class="setting-label">Sound FX</div>
-            <button type="button" class="toggle-btn" id="toggle-sound">ON</button>
+            <div class="parent-sound-controls">
+              <button type="button" class="parent-test-btn" id="btn-test-sound">Test</button>
+              <button type="button" class="toggle-btn" id="toggle-sound">ON</button>
+            </div>
           </div>
 
           <div class="setting-group setting-inline">
@@ -275,8 +278,10 @@
 
           <div class="parent-footer-actions">
             <button type="button" class="parent-action-btn primary" id="btn-parent-new-maze">New Maze</button>
-            <button type="button" class="parent-action-btn danger" id="btn-parent-reset">Reset Progress</button>
+            <button type="button" class="parent-action-btn secondary" id="btn-parent-reset-start">Reset to Start</button>
+            <button type="button" class="parent-action-btn danger" id="btn-parent-reset">Reset All</button>
           </div>
+          <div class="parent-diag-line" id="parent-audio-status">v4</div>
         </div>
       </div>
     </div>

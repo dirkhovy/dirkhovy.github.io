@@ -98,6 +98,18 @@
     // Second layout pass for legacy iOS 10 Safari once initial flex paint settles
     setTimeout(updateViewportLayout, 80);
 
+    // Legacy iOS 10 AppCache auto-update: swap & reload as soon as a fresh cache downloads
+    if (root.applicationCache) {
+      try {
+        root.applicationCache.addEventListener('updateready', function () {
+          if (root.applicationCache.status === root.applicationCache.UPDATEREADY) {
+            try { root.applicationCache.swapCache(); } catch (e) {}
+            root.location.reload();
+          }
+        }, false);
+      } catch (e) {}
+    }
+
     // Read-only state snapshot (no privileged mutation hooks exposed globally)
     root.TigeyApp = {
       getState: function () {
@@ -240,8 +252,11 @@
     dom.parentSpeedRow = $('parent-speed-row');
     dom.parentThemeRow = $('parent-theme-row');
     dom.toggleSound = $('toggle-sound');
+    dom.btnTestSound = $('btn-test-sound');
+    dom.parentAudioStatus = $('parent-audio-status');
     dom.toggleMotion = $('toggle-motion');
     dom.btnParentNewMaze = $('btn-parent-new-maze');
+    dom.btnParentResetStart = $('btn-parent-reset-start');
     dom.btnParentReset = $('btn-parent-reset');
   }
 
@@ -1858,8 +1873,23 @@
     }
     if (dom.btnParentReset) {
       dom.btnParentReset.className = 'parent-action-btn danger';
-      dom.btnParentReset.textContent = 'Reset Progress';
+      dom.btnParentReset.textContent = 'Reset All';
     }
+  }
+
+  function updateAudioStatusLine(diag) {
+    if (!dom.parentAudioStatus) return;
+    var d = diag || (AudioFX.getDiagnostics ? AudioFX.getDiagnostics() : null);
+    if (!d) {
+      dom.parentAudioStatus.textContent = 'v4';
+      return;
+    }
+    var parts = ['v4', d.api + ':' + d.state + '(' + d.time + 's)'];
+    if (d.ios) parts.push('iOS:' + d.bridge);
+    if (d.html5Fallback) parts.push('H5-fallback');
+    if (d.muted) parts.push('muted');
+    if (d.lastError) parts.push(d.lastError);
+    dom.parentAudioStatus.textContent = parts.join(' · ');
   }
 
   function renderParentModal() {
@@ -1893,6 +1923,7 @@
 
     dom.toggleMotion.className = s.reducedMotion ? 'toggle-btn on' : 'toggle-btn';
     dom.toggleMotion.textContent = s.reducedMotion ? 'ON' : 'OFF';
+    updateAudioStatusLine();
   }
 
   /* ================= EVENT BINDING ================= */
@@ -2191,6 +2222,22 @@
       }
     }, false);
 
+    dom.btnTestSound.addEventListener('click', function () {
+      if (data.settings.muted) {
+        data.settings.muted = false;
+        AudioFX.setMuted(false);
+        Store.save(data);
+        renderParentModal();
+        renderTopBar();
+      }
+      if (dom.parentAudioStatus) dom.parentAudioStatus.textContent = 'v4 · Testing...';
+      if (typeof AudioFX.runDiagnosticTest === 'function') {
+        AudioFX.runDiagnosticTest(function (diag) {
+          updateAudioStatusLine(diag);
+        });
+      }
+    }, false);
+
     dom.toggleSound.addEventListener('click', function () {
       data.settings.muted = !data.settings.muted;
       AudioFX.setMuted(data.settings.muted);
@@ -2211,6 +2258,13 @@
     }, false);
 
     dom.btnParentNewMaze.addEventListener('click', function () {
+      closeParentModal();
+      loadNewAdventureLevel();
+    }, false);
+
+    dom.btnParentResetStart.addEventListener('click', function () {
+      data = Store.resetToStart(data);
+      resetParentResetConfirm();
       closeParentModal();
       loadNewAdventureLevel();
     }, false);

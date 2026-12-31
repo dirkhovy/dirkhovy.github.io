@@ -1662,15 +1662,19 @@ button:disabled {
 .power-bg-squirrel { background: #D97706; }
 .power-bg-owl      { background: #EC6FA4; }
 
+.parent-panel .modal-header {
+  padding: 9px 16px;
+}
+
 /* Parent Modal Body */
 .parent-body {
-  padding: 12px 18px 14px 18px;
+  padding: 9px 18px 10px 18px;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
 }
 
 .setting-group {
-  margin-bottom: 10px;
+  margin-bottom: 7px;
 }
 
 .setting-inline {
@@ -1737,9 +1741,28 @@ button:disabled {
   color: #FFFFFF;
 }
 
+.parent-sound-controls {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
+}
+
+.parent-test-btn {
+  height: 36px;
+  padding: 0 12px;
+  margin-right: 8px;
+  border-radius: 18px;
+  background: #FFF0D9;
+  border: 2px solid #E5B263;
+  color: #7D4E10;
+  font-size: 13px;
+  font-weight: 800;
+}
+
 .parent-footer-actions {
-  margin-top: 12px;
-  padding-top: 10px;
+  margin-top: 8px;
+  padding-top: 8px;
   border-top: 2px solid #EFE2CC;
   display: -webkit-flex;
   display: flex;
@@ -1750,17 +1773,25 @@ button:disabled {
 .parent-action-btn {
   -webkit-flex: 1 1 0;
   flex: 1 1 0;
-  height: 44px;
-  border-radius: 14px;
-  font-size: 15px;
+  height: 40px;
+  padding: 0 6px;
+  border-radius: 13px;
+  font-size: 14px;
   font-weight: 800;
 }
 
 .parent-action-btn.primary {
-  margin-right: 10px;
+  margin-right: 8px;
   background: #FF922B;
   color: #FFFFFF;
   box-shadow: 0 3px 0 #CC6A0D;
+}
+
+.parent-action-btn.secondary {
+  margin-right: 8px;
+  background: #E7F3FF;
+  color: #1864AB;
+  border: 2px solid #8EC2F7;
 }
 
 .parent-action-btn.danger {
@@ -1773,6 +1804,15 @@ button:disabled {
   background: #E03131;
   color: #FFFFFF;
   border-color: #A51D1D;
+}
+
+.parent-diag-line {
+  margin-top: 8px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: #9A846B;
+  word-break: break-word;
 }
 
 /* ================= SVG SPRITE & BOARD ANIMATIONS ================= */

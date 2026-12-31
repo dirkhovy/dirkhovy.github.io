@@ -301,10 +301,21 @@
     return normalized;
   }
 
+  function resetToStart(data) {
+    data.settings.stepMode = 'auto';
+    data.progress.currentStep = 2;
+    data.progress.winsAtStep = 0;
+    data.progress.winStreak = 0;
+    data.progress.levelCounter = 0;
+    return save(data);
+  }
+
   function resetProgress(data) {
     var def = createDefaultData();
     data.progress = def.progress;
     data.friends = def.friends;
+    data.settings.stepMode = 'auto';
+    data.settings.allowFire = true;
     data.settings.activeHero = 'tigey';
     return save(data);
   }
@@ -349,6 +360,7 @@
     createDefaultData: createDefaultData,
     load: load,
     save: save,
+    resetToStart: resetToStart,
     resetProgress: resetProgress,
     evaluateFriendUnlocks: evaluateFriendUnlocks,
     hasUnseenFriends: hasUnseenFriends,
