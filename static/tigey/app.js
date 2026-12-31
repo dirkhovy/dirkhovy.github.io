@@ -2195,6 +2195,10 @@
       data.settings.muted = !data.settings.muted;
       AudioFX.setMuted(data.settings.muted);
       Store.save(data);
+      if (!data.settings.muted) {
+        AudioFX.unlock();
+        AudioFX.playHint();
+      }
       renderParentModal();
       renderTopBar();
     }, false);

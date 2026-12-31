@@ -1,5 +1,6 @@
 /* Tigey Meeowy — Synthesized Web Audio API Sound Effects
- * Zero external audio files. Safe for legacy Safari (webkitAudioContext) and muted/silent environments.
+ * Zero external audio files. Safe for legacy Safari (iOS 10+ webkitAudioContext),
+ * hardware mute-switch playback channel routing, and muted/silent environments.
  */
 (function (root) {
   'use strict';
@@ -8,8 +9,125 @@
   var muted = false;
   var noiseBuffer = null;
   var noiseCtx = null;
+  var silentAudioEl = null;
+  var silentWavUri = null;
+  var gestureBound = false;
 
-  function getContext() {
+  function isIOSDevice() {
+    try {
+      var nav = root.navigator || {};
+      var ua = nav.userAgent || '';
+      if (/iPad|iPhone|iPod/.test(ua)) return true;
+      if (nav.platform === 'MacIntel' && nav.maxTouchPoints && nav.maxTouchPoints > 1) return true;
+    } catch (e) {}
+    return false;
+  }
+
+  function writeU32LE(arr, val) {
+    arr.push(val & 255, (val >> 8) & 255, (val >> 16) & 255, (val >> 24) & 255);
+  }
+
+  function writeU16LE(arr, val) {
+    arr.push(val & 255, (val >> 8) & 255);
+  }
+
+  function writeAscii(arr, str) {
+    for (var i = 0; i < str.length; i++) {
+      arr.push(str.charCodeAt(i) & 255);
+    }
+  }
+
+  // Generate a valid 0.25s 22050Hz 16-bit mono PCM silent WAV data URI in memory.
+  // Inline data URI avoids iOS 10 AppCache/AVPlayer Range-request offline failures.
+  function getSilentWavUri() {
+    if (silentWavUri) return silentWavUri;
+    try {
+      if (typeof root.btoa !== 'function') return null;
+      var sampleRate = 22050;
+      var numSamples = 5512; // ~0.25s
+      var dataBytes = numSamples * 2;
+      var hdr = [];
+      writeAscii(hdr, 'RIFF');
+      writeU32LE(hdr, 36 + dataBytes);
+      writeAscii(hdr, 'WAVE');
+      writeAscii(hdr, 'fmt ');
+      writeU32LE(hdr, 16);
+      writeU16LE(hdr, 1);              // PCM
+      writeU16LE(hdr, 1);              // Mono
+      writeU32LE(hdr, sampleRate);
+      writeU32LE(hdr, sampleRate * 2); // ByteRate
+      writeU16LE(hdr, 2);              // BlockAlign
+      writeU16LE(hdr, 16);             // BitsPerSample
+      writeAscii(hdr, 'data');
+      writeU32LE(hdr, dataBytes);
+
+      var binary = '';
+      var i;
+      for (i = 0; i < hdr.length; i++) {
+        binary += String.fromCharCode(hdr[i]);
+      }
+      // Append zero PCM samples in 256-byte chunks for speed on legacy CPUs
+      var zeroChunk = '';
+      for (i = 0; i < 256; i++) zeroChunk += '\x00';
+      var fullChunks = Math.floor(dataBytes / 256);
+      for (i = 0; i < fullChunks; i++) binary += zeroChunk;
+      var rem = dataBytes - fullChunks * 256;
+      for (i = 0; i < rem; i++) binary += '\x00';
+
+      silentWavUri = 'data:audio/wav;base64,' + root.btoa(binary);
+      return silentWavUri;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function enablePlaybackSession() {
+    // Modern iOS 16.4+ native AudioSession API
+    try {
+      if (root.navigator && root.navigator.audioSession) {
+        if (root.navigator.audioSession.type !== 'playback') {
+          root.navigator.audioSession.type = 'playback';
+        }
+        return;
+      }
+    } catch (e) {}
+
+    // Legacy iOS (including iOS 10.3.4): Web Audio uses the Ambient/Ringer channel
+    // and is completely silenced by the iPad mute switch unless an HTML5 <audio>
+    // element plays silently to promote the session to Media Playback.
+    if (!isIOSDevice()) return;
+    if (typeof document === 'undefined' || document.hidden) return;
+
+    try {
+      if (!silentAudioEl) {
+        var uri = getSilentWavUri();
+        if (!uri) return;
+        silentAudioEl = document.createElement('audio');
+        silentAudioEl.setAttribute('x-webkit-airplay', 'deny');
+        silentAudioEl.setAttribute('playsinline', '');
+        silentAudioEl.setAttribute('webkit-playsinline', '');
+        silentAudioEl.preload = 'auto';
+        silentAudioEl.loop = true;
+        silentAudioEl.src = uri;
+      }
+      if (silentAudioEl.paused) {
+        var playPromise = silentAudioEl.play();
+        if (playPromise && typeof playPromise.catch === 'function') {
+          playPromise.catch(function () {});
+        }
+      }
+    } catch (e) {}
+  }
+
+  function pausePlaybackSession() {
+    try {
+      if (silentAudioEl && !silentAudioEl.paused) {
+        silentAudioEl.pause();
+      }
+    } catch (e) {}
+  }
+
+  function ensureContext() {
     if (muted) return null;
     try {
       if (!ctx) {
@@ -17,62 +135,159 @@
         if (!AudioCtx) return null;
         ctx = new AudioCtx();
       }
-      if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
-        var p = ctx.resume();
-        if (p && typeof p.catch === 'function') {
-          p.catch(function () {});
-        }
-      }
       return ctx;
     } catch (e) {
       return null;
     }
   }
 
-  function unlock() {
-    var c = getContext();
-    if (!c) return;
+  function resumeContext(c) {
+    if (!c) return null;
     try {
-      var buf = c.createBuffer(1, 1, 22050);
+      // Handle both 'suspended' and iOS-specific 'interrupted' states
+      if (c.state && c.state !== 'running' && typeof c.resume === 'function') {
+        var p = c.resume();
+        if (p && typeof p.catch === 'function') {
+          p.catch(function () {});
+        }
+        return p || null;
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  function withRunningContext(fn) {
+    var c = ensureContext();
+    if (!c) return;
+    if (!c.state || c.state === 'running') {
+      try { fn(c); } catch (e) {}
+      return;
+    }
+    var p = resumeContext(c);
+    if (p && typeof p.then === 'function') {
+      var requestedAt = Date.now();
+      p.then(function () {
+        if (!muted && Date.now() - requestedAt < 400) {
+          try { fn(c); } catch (e) {}
+        }
+      }, function () {});
+    } else {
+      try { fn(c); } catch (e) {}
+    }
+  }
+
+  function unlock() {
+    if (muted) {
+      pausePlaybackSession();
+      return;
+    }
+    enablePlaybackSession();
+    var c = ensureContext();
+    if (!c) return;
+    resumeContext(c);
+    try {
+      var rate = c.sampleRate || 44100;
+      var buf = c.createBuffer(1, 1, rate);
       var src = c.createBufferSource();
       src.buffer = buf;
       src.connect(c.destination);
+      src.onended = function () {
+        try { src.disconnect(); } catch (e) {}
+      };
       if (typeof src.start === 'function') {
         src.start(0);
+      } else if (typeof src.noteOn === 'function') {
+        src.noteOn(0);
       }
     } catch (e) {}
   }
 
+  function bindGlobalUnlock() {
+    if (gestureBound || typeof document === 'undefined') return;
+    gestureBound = true;
+
+    function onGesture() {
+      if (muted) return;
+      var needsCtxUnlock = (!ctx || (ctx.state && ctx.state !== 'running'));
+      var needsBridgeUnlock = (isIOSDevice() && !(root.navigator && root.navigator.audioSession) && (!silentAudioEl || silentAudioEl.paused));
+      if (needsCtxUnlock || needsBridgeUnlock) {
+        unlock();
+      }
+    }
+
+    // Bind both touchstart and touchend (iOS 9/10 Safari specifically honors touchend)
+    var events = ['touchstart', 'touchend', 'mousedown', 'click', 'keydown'];
+    for (var i = 0; i < events.length; i++) {
+      document.addEventListener(events[i], onGesture, true);
+    }
+
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) {
+        pausePlaybackSession();
+      }
+    }, false);
+
+    if (typeof root.addEventListener === 'function') {
+      root.addEventListener('pagehide', pausePlaybackSession, false);
+    }
+  }
+
+  bindGlobalUnlock();
+
   function setMuted(isMuted) {
     muted = !!isMuted;
+    if (muted) {
+      pausePlaybackSession();
+    }
   }
 
   function isMuted() {
     return muted;
   }
 
+  function scaleGain(peak) {
+    var v = (peak || 0.16) * 1.25;
+    return v > 0.34 ? 0.34 : v;
+  }
+
   function playTone(freq, duration, type, gainPeak, startDelay, endFreq) {
-    var c = getContext();
-    if (!c) return;
-    try {
-      var now = c.currentTime + (startDelay || 0);
+    withRunningContext(function (c) {
+      var now = Math.max(c.currentTime || 0, 0) + (startDelay || 0);
+      var dur = Math.max(duration || 0.1, 0.04);
+      var attack = Math.min(0.015, dur * 0.35);
+      var peak = scaleGain(gainPeak || 0.16);
+
       var osc = c.createOscillator();
       var gain = c.createGain();
       osc.type = type || 'sine';
+      osc.frequency.value = freq;
       osc.frequency.setValueAtTime(freq, now);
       if (endFreq && endFreq > 0) {
-        osc.frequency.exponentialRampToValueAtTime(endFreq, now + duration);
+        osc.frequency.exponentialRampToValueAtTime(endFreq, now + dur);
       }
 
+      gain.gain.value = 0.0001;
       gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(gainPeak || 0.16, now + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      gain.gain.linearRampToValueAtTime(peak, now + attack);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
 
       osc.connect(gain);
       gain.connect(c.destination);
-      osc.start(now);
-      osc.stop(now + duration + 0.02);
-    } catch (e) {}
+      osc.onended = function () {
+        try {
+          osc.disconnect();
+          gain.disconnect();
+        } catch (e) {}
+      };
+
+      if (typeof osc.start === 'function') {
+        osc.start(now);
+        osc.stop(now + dur + 0.03);
+      } else if (typeof osc.noteOn === 'function') {
+        osc.noteOn(now);
+        if (typeof osc.noteOff === 'function') osc.noteOff(now + dur + 0.03);
+      }
+    });
   }
 
   function getNoiseBuffer(c) {
@@ -90,35 +305,52 @@
   }
 
   function playNoise(duration, filterFreq, filterType, gainPeak, startDelay) {
-    var c = getContext();
-    if (!c) return;
-    try {
-      var now = c.currentTime + (startDelay || 0);
+    withRunningContext(function (c) {
+      var now = Math.max(c.currentTime || 0, 0) + (startDelay || 0);
+      var dur = Math.max(duration || 0.12, 0.05);
+      var attack = Math.min(0.03, dur * 0.35);
+      var peak = scaleGain(gainPeak || 0.12);
+
       var src = c.createBufferSource();
       src.buffer = getNoiseBuffer(c);
 
       var filter = c.createBiquadFilter();
       filter.type = filterType || 'bandpass';
+      filter.frequency.value = filterFreq || 900;
       filter.frequency.setValueAtTime(filterFreq || 900, now);
 
       var gain = c.createGain();
+      gain.gain.value = 0.0001;
       gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(gainPeak || 0.12, now + 0.03);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      gain.gain.linearRampToValueAtTime(peak, now + attack);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
 
       src.connect(filter);
       filter.connect(gain);
       gain.connect(c.destination);
-      src.start(now);
-      src.stop(now + duration + 0.02);
-    } catch (e) {}
+      src.onended = function () {
+        try {
+          src.disconnect();
+          filter.disconnect();
+          gain.disconnect();
+        } catch (e) {}
+      };
+
+      if (typeof src.start === 'function') {
+        src.start(now);
+        src.stop(now + dur + 0.03);
+      } else if (typeof src.noteOn === 'function') {
+        src.noteOn(now);
+        if (typeof src.noteOff === 'function') src.noteOff(now + dur + 0.03);
+      }
+    });
   }
 
   var DIR_NOTES = {
-    DOWN: 440,   // A4
+    DOWN: 440,    // A4
     LEFT: 523.25, // C5
     RIGHT: 587.33, // D5
-    UP: 659.25   // E5
+    UP: 659.25    // E5
   };
 
   function playTap(cmd) {
