@@ -8,6 +8,16 @@
   var SCHEMA_VERSION = 1;
   var memoryFallback = null;
 
+  var HEROES = {
+    tigey:    { id: 'tigey',    name: 'Tigey Meeowy', mode: 'CLEAR',    actionKey: 'fire',   actionLabel: 'Fire Breath',  badgeColor: '#FF622E' },
+    leopard:  { id: 'leopard',  name: 'Shadow',       mode: 'CLEAR',    actionKey: 'swipe',  actionLabel: 'Claw Swipe',   badgeColor: '#22C55E' },
+    seal:     { id: 'seal',     name: 'Pebble',       mode: 'CLEAR',    actionKey: 'splash', actionLabel: 'Wave Splash',  badgeColor: '#0EA5E9' },
+    hedgehog: { id: 'hedgehog', name: 'Bramble',      mode: 'CLEAR',    actionKey: 'roll',   actionLabel: 'Roll Crush',   badgeColor: '#A86432' },
+    fox:      { id: 'fox',      name: 'Rusty',        mode: 'CLEAR',    actionKey: 'whirl',  actionLabel: 'Tail Whirl',   badgeColor: '#F97316' },
+    squirrel: { id: 'squirrel', name: 'Nutkin',       mode: 'CLEAR',    actionKey: 'acorn',  actionLabel: 'Acorn Toss',   badgeColor: '#D97706' },
+    owl:      { id: 'owl',      name: 'Rosie',        mode: 'FLY_ONTO', actionKey: 'swoop',  actionLabel: 'Wing Swoop',   badgeColor: '#EC6FA4' }
+  };
+
   var FRIENDS_CATALOG = [
     {
       id: 'leopard',
@@ -34,8 +44,8 @@
       id: 'fox',
       name: 'Rusty',
       clueIcon: 'sparkle',
-      clueCount: 1,
-      check: function (p) { return p.optimalWins >= 1 || p.totalWins >= 4; }
+      clueCount: 3,
+      check: function (p) { return p.optimalWins >= 3 || p.totalWins >= 4; }
     },
     {
       id: 'squirrel',
@@ -49,7 +59,7 @@
       name: 'Rosie',
       clueIcon: 'rainbow',
       clueCount: 6,
-      check: function (p) { return p.totalWins >= 6 || p.obstaclesMelted >= 3 || p.highestStepWon >= 6 || p.customPlayed >= 1; }
+      check: function (p) { return p.totalWins >= 6 || p.obstaclesMelted >= 4 || p.highestStepWon >= 6 || p.customPlayed >= 1; }
     }
   ];
 
@@ -63,7 +73,8 @@
         speed: 'normal',       // 'slow' | 'normal' | 'fast'
         theme: 'auto',         // 'auto' | 'ice' | 'vines'
         muted: false,
-        reducedMotion: false
+        reducedMotion: false,
+        activeHero: 'tigey'
       },
       progress: {
         currentStep: 2,
@@ -122,6 +133,9 @@
     var theme = (rawSettings.theme === 'auto' || rawSettings.theme === 'ice' || rawSettings.theme === 'vines')
       ? rawSettings.theme : def.theme;
 
+    var activeHero = (rawSettings.activeHero && Object.prototype.hasOwnProperty.call(HEROES, rawSettings.activeHero))
+      ? rawSettings.activeHero : def.activeHero;
+
     return {
       stepMode: stepMode,
       allowFire: rawSettings.allowFire !== undefined ? !!rawSettings.allowFire : def.allowFire,
@@ -129,7 +143,8 @@
       speed: speed,
       theme: theme,
       muted: rawSettings.muted !== undefined ? !!rawSettings.muted : def.muted,
-      reducedMotion: rawSettings.reducedMotion !== undefined ? !!rawSettings.reducedMotion : def.reducedMotion
+      reducedMotion: rawSettings.reducedMotion !== undefined ? !!rawSettings.reducedMotion : def.reducedMotion,
+      activeHero: activeHero
     };
   }
 
@@ -221,13 +236,20 @@
     var def = createDefaultData();
     if (!raw || typeof raw !== 'object') return def;
 
+    var unlocked = raw.friends ? filterValidFriendIds(raw.friends.unlocked) : [];
+    var seen = raw.friends ? filterValidFriendIds(raw.friends.seen) : [];
+    var settings = sanitizeSettings(raw.settings);
+    if (settings.activeHero !== 'tigey' && unlocked.indexOf(settings.activeHero) === -1) {
+      settings.activeHero = 'tigey';
+    }
+
     var out = {
       version: SCHEMA_VERSION,
-      settings: sanitizeSettings(raw.settings),
+      settings: settings,
       progress: sanitizeProgress(raw.progress),
       friends: {
-        unlocked: raw.friends ? filterValidFriendIds(raw.friends.unlocked) : [],
-        seen: raw.friends ? filterValidFriendIds(raw.friends.seen) : []
+        unlocked: unlocked,
+        seen: seen
       },
       customMazes: [null, null, null, null]
     };
@@ -283,7 +305,12 @@
     var def = createDefaultData();
     data.progress = def.progress;
     data.friends = def.friends;
+    data.settings.activeHero = 'tigey';
     return save(data);
+  }
+
+  function getHeroInfo(heroId) {
+    return (heroId && Object.prototype.hasOwnProperty.call(HEROES, heroId)) ? HEROES[heroId] : HEROES.tigey;
   }
 
   function evaluateFriendUnlocks(data) {
@@ -316,7 +343,9 @@
 
   root.TigeyStorage = {
     STORAGE_KEY: STORAGE_KEY,
+    HEROES: HEROES,
     FRIENDS_CATALOG: FRIENDS_CATALOG,
+    getHeroInfo: getHeroInfo,
     createDefaultData: createDefaultData,
     load: load,
     save: save,

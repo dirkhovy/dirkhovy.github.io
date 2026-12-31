@@ -7,6 +7,378 @@
 (function (root) {
   'use strict';
 
+  function happySparkleOverlay() {
+    return '<g class="rainbow-shimmer">' +
+      '<path d="M18 16 L20 21 L25 23 L20 25 L18 30 L16 25 L11 23 L16 21 Z" fill="#FFD43B" stroke="#E09F00" stroke-width="0.8"/>' +
+      '<path d="M84 14 L85.5 18 L89.5 19.5 L85.5 21 L84 25 L82.5 21 L78.5 19.5 L82.5 18 Z" fill="#FFE066"/>' +
+    '</g>';
+  }
+
+  /* ================= PLAYABLE HERO DIRECTIONAL SPRITES ================= */
+  function getHeroSvg(heroId, facing, mood) {
+    var body;
+    if (!heroId || heroId === 'tigey') body = getTigeySvg(facing, mood);
+    else if (heroId === 'leopard') body = getLeopardBoardSvg(facing, mood);
+    else if (heroId === 'seal') body = getSealBoardSvg(facing, mood);
+    else if (heroId === 'hedgehog') body = getHedgehogBoardSvg(facing, mood);
+    else if (heroId === 'fox') body = getFoxBoardSvg(facing, mood);
+    else if (heroId === 'squirrel') body = getSquirrelBoardSvg(facing, mood);
+    else if (heroId === 'owl') body = getOwlBoardSvg(facing, mood);
+    else body = getTigeySvg(facing, mood);
+
+    if (mood === 'happy' && heroId && heroId !== 'tigey') {
+      return '<g>' + body + happySparkleOverlay() + '</g>';
+    }
+    return body;
+  }
+
+  function heroDirBeacon(facing, colorOuter, colorInner) {
+    if (facing === 'UP') {
+      return '<g class="flame-spark-bob"><path d="M50 3 L58 14 L50 20 L42 14 Z" fill="' + colorOuter + '" stroke="#FFFFFF" stroke-width="1.6"/><circle cx="50" cy="12" r="3" fill="' + colorInner + '"/></g>';
+    }
+    if (facing === 'DOWN') {
+      return '<g class="flame-spark-bob"><path d="M50 97 L42 86 L50 80 L58 86 Z" fill="' + colorOuter + '" stroke="#FFFFFF" stroke-width="1.6"/><circle cx="50" cy="88" r="3" fill="' + colorInner + '"/></g>';
+    }
+    // RIGHT (also mirrored cleanly inside LEFT flip group!)
+    return '<g class="flame-spark-bob"><path d="M97 44 L86 36 L81 44 L86 52 Z" fill="' + colorOuter + '" stroke="#FFFFFF" stroke-width="1.6"/><circle cx="88" cy="44" r="3" fill="' + colorInner + '"/></g>';
+  }
+
+  function bonkStarOverlay(x, y) {
+    return '<path d="M' + x + ' ' + y + ' l2 4 4-1 -3 3 2 4 -4-2 -3 3 0-4 -4-1 4-2 z" fill="#FFD43B" stroke="#D97706" stroke-width="1"/>';
+  }
+
+  /* 1. Shadow — Grey-Black Leopard with Bright Green Eyes (Board Sprites) */
+  function getLeopardBoardSvg(facing, mood) {
+    var beacon = heroDirBeacon(facing, '#2EE85C', '#C7FFD4');
+    var bonk = mood === 'bonk' ? bonkStarOverlay(50, 14) : '';
+    if (facing === 'UP') {
+      return '<g>' +
+        '<ellipse cx="50" cy="85" rx="26" ry="7" fill="#C9B387" opacity="0.55"/>' +
+        beacon +
+        '<ellipse cx="50" cy="64" rx="22" ry="18" fill="#3B3F48" stroke="#1E2026" stroke-width="3"/>' +
+        '<circle cx="42" cy="61" r="3.4" fill="none" stroke="#17191E" stroke-width="2"/>' +
+        '<circle cx="58" cy="65" r="3.4" fill="none" stroke="#17191E" stroke-width="2"/>' +
+        '<circle cx="34" cy="31" r="8.5" fill="#343840" stroke="#1E2026" stroke-width="2.6"/>' +
+        '<circle cx="66" cy="31" r="8.5" fill="#343840" stroke="#1E2026" stroke-width="2.6"/>' +
+        '<ellipse cx="50" cy="40" rx="20" ry="16" fill="#3C4049" stroke="#1E2026" stroke-width="3"/>' +
+        '<circle cx="44" cy="37" r="2.6" fill="#17191E"/><circle cx="56" cy="37" r="2.6" fill="#17191E"/>' +
+        '<path d="M50 79 C57 90 71 89 74 79" fill="none" stroke="#343840" stroke-width="7" stroke-linecap="round"/>' +
+        bonk + '</g>';
+    }
+    if (facing === 'DOWN') {
+      return '<g>' +
+        '<ellipse cx="50" cy="84" rx="26" ry="7" fill="#C9B387" opacity="0.55"/>' +
+        '<path d="M72 67 C84 65 88 53 81 47" fill="none" stroke="#343840" stroke-width="7" stroke-linecap="round"/>' +
+        '<ellipse cx="50" cy="65" rx="21" ry="16" fill="#3B3F48" stroke="#1E2026" stroke-width="3"/>' +
+        '<ellipse cx="50" cy="68" rx="12" ry="9" fill="#525864"/>' +
+        '<circle cx="33" cy="27" r="9" fill="#343840" stroke="#1E2026" stroke-width="2.6"/>' +
+        '<circle cx="67" cy="27" r="9" fill="#343840" stroke="#1E2026" stroke-width="2.6"/>' +
+        '<ellipse cx="50" cy="44" rx="22" ry="19" fill="#3C4049" stroke="#1E2026" stroke-width="3"/>' +
+        '<ellipse cx="50" cy="53" rx="12" ry="8" fill="#5A606D"/>' +
+        '<ellipse cx="41" cy="44" rx="6" ry="5.5" fill="#2EE85C" stroke="#134E22" stroke-width="1.8"/>' +
+        '<ellipse cx="41" cy="44" rx="2" ry="4" fill="#0E2414"/><circle cx="39.5" cy="42.4" r="1.5" fill="#FFF"/>' +
+        '<ellipse cx="59" cy="44" rx="6" ry="5.5" fill="#2EE85C" stroke="#134E22" stroke-width="1.8"/>' +
+        '<ellipse cx="59" cy="44" rx="2" ry="4" fill="#0E2414"/><circle cx="57.5" cy="42.4" r="1.5" fill="#FFF"/>' +
+        '<polygon points="46,50 54,50 50,54" fill="#1E2026"/>' +
+        '<path d="M44 57 Q50 61 56 57" fill="none" stroke="#1E2026" stroke-width="2.2" stroke-linecap="round"/>' +
+        beacon + bonk + '</g>';
+    }
+    var flip = facing === 'LEFT' ? '<g transform="translate(100,0) scale(-1,1)">' : '<g>';
+    return flip +
+      '<ellipse cx="47" cy="84" rx="28" ry="7" fill="#C9B387" opacity="0.55"/>' +
+      '<path d="M24 64 C10 60 8 44 16 37" fill="none" stroke="#343840" stroke-width="7.5" stroke-linecap="round"/>' +
+      '<ellipse cx="45" cy="64" rx="22" ry="17" fill="#3B3F48" stroke="#1E2026" stroke-width="3"/>' +
+      '<circle cx="38" cy="59" r="3.6" fill="none" stroke="#17191E" stroke-width="2.1"/>' +
+      '<circle cx="50" cy="62" r="3.6" fill="none" stroke="#17191E" stroke-width="2.1"/>' +
+      '<ellipse cx="36" cy="80" rx="8" ry="5.5" fill="#343840" stroke="#1E2026" stroke-width="2.4"/>' +
+      '<ellipse cx="57" cy="80" rx="8" ry="5.5" fill="#343840" stroke="#1E2026" stroke-width="2.4"/>' +
+      '<circle cx="44" cy="25" r="8.5" fill="#343840" stroke="#1E2026" stroke-width="2.6"/>' +
+      '<circle cx="57" cy="40" r="19" fill="#3C4049" stroke="#1E2026" stroke-width="3"/>' +
+      '<ellipse cx="74" cy="45" rx="10" ry="8" fill="#5A606D" stroke="#1E2026" stroke-width="2.4"/>' +
+      '<ellipse cx="81" cy="42" rx="3.8" ry="2.8" fill="#1E2026"/>' +
+      '<ellipse cx="62" cy="38" rx="6" ry="5.5" fill="#2EE85C" stroke="#134E22" stroke-width="1.8"/>' +
+      '<ellipse cx="62.5" cy="38" rx="2" ry="4" fill="#0E2414"/><circle cx="60.5" cy="36.2" r="1.5" fill="#FFF"/>' +
+      '<path d="M71 49 Q76 52 80 48" fill="none" stroke="#1E2026" stroke-width="2.2" stroke-linecap="round"/>' +
+      heroDirBeacon('RIGHT', '#2EE85C', '#C7FFD4') + bonk + '</g>';
+  }
+
+  /* 2. Pebble — Anthracite Seal (Board Sprites) */
+  function getSealBoardSvg(facing, mood) {
+    var beacon = heroDirBeacon(facing, '#38BDF8', '#E0F2FE');
+    var bonk = mood === 'bonk' ? bonkStarOverlay(50, 14) : '';
+    if (facing === 'UP') {
+      return '<g>' +
+        '<ellipse cx="50" cy="85" rx="25" ry="7" fill="#B3E5FC" opacity="0.65"/>' +
+        beacon +
+        '<ellipse cx="26" cy="56" rx="11" ry="6" transform="rotate(-25 26 56)" fill="#2B3037" stroke="#181B20" stroke-width="2.4"/>' +
+        '<ellipse cx="74" cy="56" rx="11" ry="6" transform="rotate(25 74 56)" fill="#2B3037" stroke="#181B20" stroke-width="2.4"/>' +
+        '<path d="M38 82 L32 93 L50 86 L68 93 L62 82 Z" fill="#2B3037" stroke="#181B20" stroke-width="2.4" stroke-linejoin="round"/>' +
+        '<ellipse cx="50" cy="56" rx="22" ry="27" fill="#323840" stroke="#181B20" stroke-width="3"/>' +
+        '<path d="M40 42 Q50 36 60 42" fill="none" stroke="#505863" stroke-width="5" stroke-linecap="round"/>' +
+        '<ellipse cx="50" cy="28" rx="6" ry="4" fill="#4C545F"/><ellipse cx="50" cy="25" rx="3.5" ry="2.2" fill="#16181C"/>' +
+        bonk + '</g>';
+    }
+    if (facing === 'DOWN') {
+      return '<g>' +
+        '<ellipse cx="50" cy="84" rx="28" ry="8" fill="#B3E5FC" opacity="0.7"/>' +
+        '<ellipse cx="25" cy="68" rx="10" ry="6" transform="rotate(22 25 68)" fill="#2B3037" stroke="#181B20" stroke-width="2.4"/>' +
+        '<ellipse cx="75" cy="68" rx="10" ry="6" transform="rotate(-22 75 68)" fill="#2B3037" stroke="#181B20" stroke-width="2.4"/>' +
+        '<ellipse cx="50" cy="58" rx="24" ry="24" fill="#323840" stroke="#181B20" stroke-width="3"/>' +
+        '<ellipse cx="50" cy="67" rx="15" ry="12" fill="#505863"/>' +
+        '<circle cx="40" cy="46" r="4.6" fill="#15171B"/><circle cx="38.6" cy="44.4" r="1.8" fill="#FFF"/>' +
+        '<circle cx="60" cy="46" r="4.6" fill="#15171B"/><circle cx="58.6" cy="44.4" r="1.8" fill="#FFF"/>' +
+        '<ellipse cx="50" cy="57" rx="11" ry="7.5" fill="#4C545F"/>' +
+        '<ellipse cx="50" cy="53" rx="4.5" ry="3.2" fill="#15171B"/>' +
+        '<path d="M44 60 Q50 64 56 60" fill="none" stroke="#181B20" stroke-width="2.2" stroke-linecap="round"/>' +
+        '<path d="M39 57 L29 55 M39 60 L30 62 M61 57 L71 55 M61 60 L70 62" stroke="#9AA3AE" stroke-width="1.8" stroke-linecap="round"/>' +
+        beacon + bonk + '</g>';
+    }
+    var flip = facing === 'LEFT' ? '<g transform="translate(100,0) scale(-1,1)">' : '<g>';
+    return flip +
+      '<ellipse cx="48" cy="84" rx="30" ry="8" fill="#B3E5FC" opacity="0.7"/>' +
+      '<path d="M25 70 C14 64 8 58 8 68 C11 74 16 76 20 77 C14 80 10 83 13 87 C20 87 26 82 30 78 Z" fill="#2B3037" stroke="#181B20" stroke-width="2.4" stroke-linejoin="round"/>' +
+      '<path d="M78 70 C80 48 68 28 50 28 C34 28 24 44 20 62 C18 76 26 84 46 84 C68 84 77 80 78 70 Z" fill="#323840" stroke="#181B20" stroke-width="3"/>' +
+      '<path d="M62 34 C50 31 40 38 34 50" fill="none" stroke="#4D5560" stroke-width="5" stroke-linecap="round"/>' +
+      '<ellipse cx="56" cy="68" rx="15" ry="11" fill="#505863"/>' +
+      '<path d="M52 70 C44 74 36 80 41 85 C48 86 56 81 58 75 Z" fill="#2B3037" stroke="#181B20" stroke-width="2.4"/>' +
+      '<ellipse cx="72" cy="50" rx="10" ry="7.5" fill="#4C545F" stroke="#24282E" stroke-width="1.8"/>' +
+      '<ellipse cx="79" cy="46" rx="4.2" ry="3" fill="#15171B"/>' +
+      '<circle cx="65" cy="39" r="4.5" fill="#15171B"/><circle cx="63.6" cy="37.5" r="1.7" fill="#FFF"/>' +
+      '<path d="M68 53 Q74 56 78 52" fill="none" stroke="#181B20" stroke-width="2.2" stroke-linecap="round"/>' +
+      '<path d="M76 50 L85 48 M76 53 L84 55" stroke="#9AA3AE" stroke-width="1.8" stroke-linecap="round"/>' +
+      heroDirBeacon('RIGHT', '#38BDF8', '#E0F2FE') + bonk + '</g>';
+  }
+
+  /* 3. Bramble — Cozy Hedgehog (Board Sprites + Spiky Roll-Ball Action Form!) */
+  function getHedgehogBoardSvg(facing, mood) {
+    if (mood === 'fire') {
+      // Curled into an adorable spiky rolling ball to bump-crush obstacles!
+      return '<g>' +
+        '<ellipse cx="50" cy="84" rx="24" ry="6" fill="#C9B387" opacity="0.55"/>' +
+        '<path d="M50 18 L58 28 L71 24 L72 37 L84 41 L77 52 L84 64 L72 68 L71 80 L58 76 L50 86 L42 76 L29 80 L28 68 L16 64 L23 52 L16 41 L28 37 L29 24 L42 28 Z" fill="#7C4F2B" stroke="#4D2E16" stroke-width="3" stroke-linejoin="round"/>' +
+        '<circle cx="50" cy="52" r="22" fill="#9E6B43"/>' +
+        '<path d="M40 48 A11 11 0 1 1 56 60" fill="none" stroke="#F7DFC2" stroke-width="4" stroke-linecap="round"/>' +
+        '<circle cx="50" cy="52" r="5" fill="#F7DFC2"/>' +
+      '</g>';
+    }
+    var beacon = heroDirBeacon(facing, '#D97706', '#FEF08A');
+    var bonk = mood === 'bonk' ? bonkStarOverlay(50, 14) : '';
+    if (facing === 'UP') {
+      return '<g>' +
+        '<ellipse cx="50" cy="85" rx="26" ry="7" fill="#C9B387" opacity="0.55"/>' +
+        beacon +
+        '<ellipse cx="50" cy="24" rx="8" ry="6" fill="#F7DFC2" stroke="#6B4223" stroke-width="2.2"/>' +
+        '<circle cx="50" cy="19" r="3.4" fill="#3B2314"/>' +
+        '<path d="M22 68 L16 56 L24 48 L22 36 L34 34 L40 24 L50 30 L60 24 L66 34 L78 36 L76 48 L84 56 L78 68 C78 80 66 84 50 84 C34 84 22 80 22 68 Z" fill="#7C4F2B" stroke="#4D2E16" stroke-width="3" stroke-linejoin="round"/>' +
+        '<path d="M34 52 L42 44 L50 52 L58 44 L66 52 M34 66 L44 58 L54 66 L64 58" fill="none" stroke="#A56F42" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>' +
+        bonk + '</g>';
+    }
+    if (facing === 'DOWN') {
+      return '<g>' +
+        '<ellipse cx="50" cy="84" rx="27" ry="7" fill="#C9B387" opacity="0.55"/>' +
+        '<path d="M20 68 L14 56 L22 48 L18 36 L30 34 L34 22 L45 28 L50 18 L55 28 L66 22 L70 34 L82 36 L78 48 L86 56 L80 68 C80 78 68 82 50 82 C32 82 20 78 20 68 Z" fill="#7C4F2B" stroke="#4D2E16" stroke-width="3" stroke-linejoin="round"/>' +
+        '<path d="M26 64 C26 44 37 38 50 38 C63 38 74 44 74 64 C74 76 64 81 50 81 C36 81 26 76 26 64 Z" fill="#F7DFC2" stroke="#6B4223" stroke-width="2.4"/>' +
+        '<circle cx="40" cy="56" r="4.2" fill="#2A190F"/><circle cx="38.8" cy="54.6" r="1.5" fill="#FFF"/>' +
+        '<circle cx="60" cy="56" r="4.2" fill="#2A190F"/><circle cx="58.8" cy="54.6" r="1.5" fill="#FFF"/>' +
+        '<ellipse cx="33" cy="63" rx="4.5" ry="2.6" fill="#FF9494" opacity="0.58"/>' +
+        '<ellipse cx="67" cy="63" rx="4.5" ry="2.6" fill="#FF9494" opacity="0.58"/>' +
+        '<ellipse cx="50" cy="63" rx="4.6" ry="3.5" fill="#3B2314"/>' +
+        '<path d="M44 68 Q50 73 56 68" fill="none" stroke="#4D2E16" stroke-width="2.2" stroke-linecap="round"/>' +
+        beacon + bonk + '</g>';
+    }
+    var flip = facing === 'LEFT' ? '<g transform="translate(100,0) scale(-1,1)">' : '<g>';
+    return flip +
+      '<ellipse cx="48" cy="83" rx="29" ry="7" fill="#C9B387" opacity="0.55"/>' +
+      /* Spiky dome covering back */
+      '<path d="M18 72 L12 60 L20 52 L16 40 L28 38 L30 26 L43 31 L50 22 L59 31 L67 42 L60 76 C44 80 24 80 18 72 Z" fill="#7C4F2B" stroke="#4D2E16" stroke-width="3" stroke-linejoin="round"/>' +
+      '<path d="M26 52 L34 45 L38 54 M38 38 L46 33 L50 42" fill="none" stroke="#A56F42" stroke-width="3" stroke-linecap="round"/>' +
+      /* Cute cozy tan face & snout pointing RIGHT */
+      '<path d="M46 42 C60 39 74 44 84 56 C78 72 64 78 46 76 C44 64 44 52 46 42 Z" fill="#F7DFC2" stroke="#6B4223" stroke-width="2.6" stroke-linejoin="round"/>' +
+      '<circle cx="54" cy="43" r="6" fill="#F2D3B1" stroke="#6B4223" stroke-width="2.2"/>' +
+      '<ellipse cx="36" cy="79" rx="7" ry="4.5" fill="#E8C299" stroke="#6B4223" stroke-width="2.2"/>' +
+      '<ellipse cx="58" cy="79" rx="7" ry="4.5" fill="#E8C299" stroke="#6B4223" stroke-width="2.2"/>' +
+      '<circle cx="66" cy="53" r="4.2" fill="#2A190F"/><circle cx="64.8" cy="51.6" r="1.6" fill="#FFF"/>' +
+      '<ellipse cx="64" cy="62" rx="4.2" ry="2.6" fill="#FF9494" opacity="0.58"/>' +
+      '<circle cx="83" cy="56" r="4.4" fill="#3B2314"/>' +
+      '<path d="M71 64 Q76 67 80 63" fill="none" stroke="#4D2E16" stroke-width="2.2" stroke-linecap="round"/>' +
+      heroDirBeacon('RIGHT', '#D97706', '#FEF08A') + bonk + '</g>';
+  }
+
+  /* 4. Rusty — Playful Red Fox (Board Sprites) */
+  function getFoxBoardSvg(facing, mood) {
+    var beacon = heroDirBeacon(facing, '#F97316', '#FEF08A');
+    var bonk = mood === 'bonk' ? bonkStarOverlay(50, 14) : '';
+    if (facing === 'UP') {
+      return '<g>' +
+        '<ellipse cx="50" cy="85" rx="26" ry="7" fill="#C9B387" opacity="0.55"/>' +
+        beacon +
+        '<polygon points="30,39 26,18 44,30" fill="#EB6B24" stroke="#7A310B" stroke-width="2.6" stroke-linejoin="round"/>' +
+        '<polygon points="27,24 26,18 33,22" fill="#4A2512"/>' +
+        '<polygon points="70,39 74,18 56,30" fill="#EB6B24" stroke="#7A310B" stroke-width="2.6" stroke-linejoin="round"/>' +
+        '<polygon points="73,24 74,18 67,22" fill="#4A2512"/>' +
+        '<ellipse cx="50" cy="63" rx="21" ry="18" fill="#EB6B24" stroke="#7A310B" stroke-width="3"/>' +
+        '<ellipse cx="50" cy="39" rx="19" ry="15" fill="#EB6B24" stroke="#7A310B" stroke-width="3"/>' +
+        /* Big fluffy white-tipped tail at bottom */
+        '<path d="M46 77 C56 91 74 90 78 78 C71 74 62 74 52 77 Z" fill="#EB6B24" stroke="#7A310B" stroke-width="2.6"/>' +
+        '<path d="M68 85 C74 84 78 81 78 78 C74 75 70 76 66 79 Z" fill="#FFF9F0"/>' +
+        bonk + '</g>';
+    }
+    if (facing === 'DOWN') {
+      return '<g>' +
+        '<ellipse cx="50" cy="84" rx="26" ry="7" fill="#C9B387" opacity="0.55"/>' +
+        '<polygon points="29,43 26,19 45,32" fill="#EB6B24" stroke="#7A310B" stroke-width="2.6" stroke-linejoin="round"/>' +
+        '<polygon points="27,25 26,19 33,23" fill="#4A2512"/>' +
+        '<polygon points="71,43 74,19 55,32" fill="#EB6B24" stroke="#7A310B" stroke-width="2.6" stroke-linejoin="round"/>' +
+        '<polygon points="73,25 74,19 67,23" fill="#4A2512"/>' +
+        '<ellipse cx="50" cy="66" rx="20" ry="15" fill="#EB6B24" stroke="#7A310B" stroke-width="2.8"/>' +
+        '<path d="M39 62 Q50 78 61 62 Z" fill="#FFF9F0"/>' +
+        '<path d="M27 48 C27 33 38 28 50 28 C62 28 73 33 73 48 C73 59 60 66 50 67 C40 66 27 59 27 48 Z" fill="#EB6B24" stroke="#7A310B" stroke-width="2.8"/>' +
+        '<path d="M28 49 C35 46 42 50 50 65 C38 65 29 58 28 49 Z" fill="#FFF9F0"/>' +
+        '<path d="M72 49 C65 46 58 50 50 65 C62 65 71 58 72 49 Z" fill="#FFF9F0"/>' +
+        '<circle cx="40" cy="45" r="4" fill="#2A170D"/><circle cx="38.8" cy="43.6" r="1.5" fill="#FFF"/>' +
+        '<circle cx="60" cy="45" r="4" fill="#2A170D"/><circle cx="58.8" cy="43.6" r="1.5" fill="#FFF"/>' +
+        '<ellipse cx="50" cy="56" rx="4.2" ry="3.2" fill="#3B2010"/>' +
+        beacon + bonk + '</g>';
+    }
+    var flip = facing === 'LEFT' ? '<g transform="translate(100,0) scale(-1,1)">' : '<g>';
+    return flip +
+      '<ellipse cx="47" cy="84" rx="28" ry="7" fill="#C9B387" opacity="0.55"/>' +
+      /* Fluffy white-tipped tail on left */
+      '<path d="M30 68 C10 68 6 48 16 34 C24 36 30 46 32 60 Z" fill="#EB6B24" stroke="#7A310B" stroke-width="2.6" stroke-linejoin="round"/>' +
+      '<path d="M16 34 C11 40 11 48 16 53 C21 50 24 45 25 40 C22 36 19 34 16 34 Z" fill="#FFF9F0"/>' +
+      '<ellipse cx="47" cy="65" rx="20" ry="15" fill="#EB6B24" stroke="#7A310B" stroke-width="2.8"/>' +
+      '<ellipse cx="57" cy="69" rx="10" ry="8" fill="#FFF9F0"/>' +
+      '<ellipse cx="38" cy="80" rx="7" ry="4.5" fill="#4A2512"/>' +
+      '<ellipse cx="58" cy="80" rx="7" ry="4.5" fill="#4A2512"/>' +
+      '<polygon points="44,32 40,14 57,26" fill="#EB6B24" stroke="#7A310B" stroke-width="2.6" stroke-linejoin="round"/>' +
+      '<polygon points="41,20 40,14 46,18" fill="#4A2512"/>' +
+      '<circle cx="57" cy="41" r="18" fill="#EB6B24" stroke="#7A310B" stroke-width="2.8"/>' +
+      '<path d="M62 41 L84 46 L68 55 C60 55 56 48 62 41 Z" fill="#FFF9F0" stroke="#7A310B" stroke-width="2.2" stroke-linejoin="round"/>' +
+      '<circle cx="83" cy="46" r="4" fill="#3B2010"/>' +
+      '<circle cx="62" cy="38" r="4.2" fill="#2A170D"/><circle cx="60.8" cy="36.6" r="1.5" fill="#FFF"/>' +
+      heroDirBeacon('RIGHT', '#F97316', '#FEF08A') + bonk + '</g>';
+  }
+
+  /* 5. Nutkin — Fluffy Squirrel (Board Sprites) */
+  function getSquirrelBoardSvg(facing, mood) {
+    var beacon = heroDirBeacon(facing, '#F59E0B', '#FEF3C7');
+    var bonk = mood === 'bonk' ? bonkStarOverlay(50, 14) : '';
+    if (facing === 'UP') {
+      return '<g>' +
+        '<ellipse cx="50" cy="85" rx="25" ry="7" fill="#C9B387" opacity="0.55"/>' +
+        beacon +
+        '<ellipse cx="38" cy="27" rx="5.5" ry="8.5" fill="#CC773A" stroke="#6E3B16" stroke-width="2.4"/>' +
+        '<ellipse cx="62" cy="27" rx="5.5" ry="8.5" fill="#CC773A" stroke="#6E3B16" stroke-width="2.4"/>' +
+        '<ellipse cx="50" cy="42" rx="18" ry="15" fill="#CC773A" stroke="#6E3B16" stroke-width="2.8"/>' +
+        '<ellipse cx="50" cy="64" rx="19" ry="16" fill="#CC773A" stroke="#6E3B16" stroke-width="2.8"/>' +
+        /* Big fluffy curly tail resting behind */
+        '<ellipse cx="50" cy="76" rx="17" ry="13" fill="#C47034" stroke="#6E3B16" stroke-width="2.8"/>' +
+        '<path d="M40 76 Q50 68 60 76" fill="none" stroke="#E09356" stroke-width="4.5" stroke-linecap="round"/>' +
+        bonk + '</g>';
+    }
+    if (facing === 'DOWN') {
+      return '<g>' +
+        '<ellipse cx="50" cy="84" rx="26" ry="7" fill="#C9B387" opacity="0.55"/>' +
+        '<path d="M62 72 C84 74 90 52 84 36 C78 24 64 26 64 38" fill="#C47034" stroke="#6E3B16" stroke-width="2.8"/>' +
+        '<ellipse cx="38" cy="26" rx="5.5" ry="8.5" fill="#CC773A" stroke="#6E3B16" stroke-width="2.4"/>' +
+        '<ellipse cx="60" cy="26" rx="5.5" ry="8.5" fill="#CC773A" stroke="#6E3B16" stroke-width="2.4"/>' +
+        '<ellipse cx="49" cy="66" rx="18" ry="15" fill="#CC773A" stroke="#6E3B16" stroke-width="2.8"/>' +
+        '<ellipse cx="49" cy="68" rx="11" ry="10" fill="#FFF1D6"/>' +
+        '<ellipse cx="49" cy="44" rx="20" ry="17" fill="#CC773A" stroke="#6E3B16" stroke-width="2.8"/>' +
+        '<ellipse cx="49" cy="51" rx="12" ry="8" fill="#FFF1D6"/>' +
+        '<circle cx="40" cy="42" r="4" fill="#2A170D"/><circle cx="38.8" cy="40.6" r="1.5" fill="#FFF"/>' +
+        '<circle cx="58" cy="42" r="4" fill="#2A170D"/><circle cx="56.8" cy="40.6" r="1.5" fill="#FFF"/>' +
+        '<ellipse cx="49" cy="49" rx="3.6" ry="2.6" fill="#4A2512"/>' +
+        '<ellipse cx="49" cy="70" rx="6.5" ry="7" fill="#B8763E" stroke="#5C3414" stroke-width="2"/>' +
+        '<path d="M42 66 C42 61 56 61 56 66 Z" fill="#6E401C"/>' +
+        beacon + bonk + '</g>';
+    }
+    var flip = facing === 'LEFT' ? '<g transform="translate(100,0) scale(-1,1)">' : '<g>';
+    return flip +
+      '<ellipse cx="48" cy="84" rx="27" ry="7" fill="#C9B387" opacity="0.55"/>' +
+      /* Iconic huge curly S-tail on left */
+      '<path d="M38 78 C14 82 6 58 14 34 C20 18 40 18 44 32 C46 39 38 44 34 40 C30 48 34 60 44 66 Z" fill="#C47034" stroke="#6E3B16" stroke-width="2.8" stroke-linejoin="round"/>' +
+      '<path d="M19 37 C22 28 30 24 36 30" fill="none" stroke="#E09356" stroke-width="4.5" stroke-linecap="round"/>' +
+      '<ellipse cx="52" cy="66" rx="18" ry="15" fill="#CC773A" stroke="#6E3B16" stroke-width="2.8"/>' +
+      '<ellipse cx="58" cy="68" rx="10" ry="10" fill="#FFF1D6"/>' +
+      '<ellipse cx="52" cy="24" rx="5.5" ry="8.5" fill="#CC773A" stroke="#6E3B16" stroke-width="2.4"/>' +
+      '<circle cx="59" cy="42" r="17" fill="#CC773A" stroke="#6E3B16" stroke-width="2.8"/>' +
+      '<ellipse cx="73" cy="47" rx="9" ry="7.5" fill="#FFF1D6" stroke="#6E3B16" stroke-width="2.2"/>' +
+      '<circle cx="80" cy="44" r="3.4" fill="#4A2512"/>' +
+      '<circle cx="64" cy="39" r="4" fill="#2A170D"/><circle cx="62.8" cy="37.6" r="1.5" fill="#FFF"/>' +
+      /* Acorn in front paw */
+      '<ellipse cx="71" cy="67" rx="6" ry="7" fill="#B8763E" stroke="#5C3414" stroke-width="2"/>' +
+      '<path d="M64 63 C64 58 78 58 78 63 Z" fill="#6E401C"/>' +
+      heroDirBeacon('RIGHT', '#F59E0B', '#FEF3C7') + bonk + '</g>';
+  }
+
+  /* 6. Rosie — Light Pink Owl with Turquoise Accents (Board Sprites, Spreading Wings on Fly!) */
+  function getOwlBoardSvg(facing, mood) {
+    var beacon = heroDirBeacon(facing, '#26C6DA', '#E0F7FA');
+    var bonk = mood === 'bonk' ? bonkStarOverlay(50, 14) : '';
+    var flying = (mood === 'fire' || mood === 'happy');
+    if (facing === 'UP') {
+      var wingL = flying ? 'M26 52 C8 38 10 24 30 38' : 'M28 52 C18 62 20 75 30 78';
+      var wingR = flying ? 'M74 52 C92 38 90 24 70 38' : 'M72 52 C82 62 80 75 70 78';
+      return '<g>' +
+        '<ellipse cx="50" cy="85" rx="24" ry="6.5" fill="#C9B387" opacity="0.5"/>' +
+        beacon +
+        '<path d="' + wingL + '" fill="#FFA8C8" stroke="#B56584" stroke-width="2.6"/>' +
+        '<path d="' + wingR + '" fill="#FFA8C8" stroke="#B56584" stroke-width="2.6"/>' +
+        '<polygon points="30,39 34,20 45,32" fill="#FFC2D9" stroke="#B56584" stroke-width="2.4" stroke-linejoin="round"/>' +
+        '<polygon points="32,28 34,20 40,26" fill="#26C6DA"/>' +
+        '<polygon points="70,39 66,20 55,32" fill="#FFC2D9" stroke="#B56584" stroke-width="2.4" stroke-linejoin="round"/>' +
+        '<polygon points="68,28 66,20 60,26" fill="#26C6DA"/>' +
+        '<ellipse cx="50" cy="56" rx="24" ry="26" fill="#FFC2D9" stroke="#B56584" stroke-width="3"/>' +
+        '<path d="M38 56 Q50 64 62 56 M40 66 Q50 74 60 66" fill="none" stroke="#26C6DA" stroke-width="3.2" stroke-linecap="round"/>' +
+        '<polygon points="44,80 56,80 50,90" fill="#26C6DA" stroke="#B56584" stroke-width="2"/>' +
+        bonk + '</g>';
+    }
+    if (facing === 'DOWN') {
+      var dWingL = flying ? 'M26 52 C8 38 10 24 30 40' : 'M26 52 C17 62 19 75 29 77';
+      var dWingR = flying ? 'M74 52 C92 38 90 24 70 40' : 'M74 52 C83 62 81 75 71 77';
+      return '<g>' +
+        '<ellipse cx="50" cy="84" rx="24" ry="6.5" fill="#C9B387" opacity="0.5"/>' +
+        '<path d="' + dWingL + '" fill="#FFA8C8" stroke="#B56584" stroke-width="2.6"/>' +
+        '<path d="' + dWingR + '" fill="#FFA8C8" stroke="#B56584" stroke-width="2.6"/>' +
+        '<polygon points="28,39 33,20 45,32" fill="#FFC2D9" stroke="#B56584" stroke-width="2.4" stroke-linejoin="round"/>' +
+        '<polygon points="31,28 33,20 39,26" fill="#26C6DA"/>' +
+        '<polygon points="72,39 67,20 55,32" fill="#FFC2D9" stroke="#B56584" stroke-width="2.4" stroke-linejoin="round"/>' +
+        '<polygon points="69,28 67,20 61,26" fill="#26C6DA"/>' +
+        '<ellipse cx="50" cy="54" rx="24" ry="26" fill="#FFC2D9" stroke="#B56584" stroke-width="3"/>' +
+        '<ellipse cx="50" cy="64" rx="15" ry="13" fill="#FFF0F6"/>' +
+        '<path d="M40 62 Q44 66 48 62 M52 62 Q56 66 60 62 M45 70 Q50 74 55 70" fill="none" stroke="#26C6DA" stroke-width="2.5" stroke-linecap="round"/>' +
+        '<circle cx="39" cy="45" r="9.5" fill="#FFF7FA" stroke="#26C6DA" stroke-width="2.5"/>' +
+        '<circle cx="61" cy="45" r="9.5" fill="#FFF7FA" stroke="#26C6DA" stroke-width="2.5"/>' +
+        '<circle cx="39" cy="45" r="4.4" fill="#2B2230"/><circle cx="37.4" cy="43.4" r="1.7" fill="#FFF"/>' +
+        '<circle cx="61" cy="45" r="4.4" fill="#2B2230"/><circle cx="59.4" cy="43.4" r="1.7" fill="#FFF"/>' +
+        '<polygon points="46,49 54,49 50,57" fill="#FFB74D" stroke="#B87414" stroke-width="1.8"/>' +
+        beacon + bonk + '</g>';
+    }
+    var flip = facing === 'LEFT' ? '<g transform="translate(100,0) scale(-1,1)">' : '<g>';
+    var sideWing = flying
+      ? '<path d="M46 52 C24 32 14 26 24 46 C30 56 40 60 48 58 Z" fill="#FFA8C8" stroke="#B56584" stroke-width="2.6"/><path d="M24 40 L38 48" stroke="#26C6DA" stroke-width="3.2" stroke-linecap="round"/>'
+      : '<ellipse cx="42" cy="60" rx="16" ry="11" transform="rotate(-18 42 60)" fill="#FFA8C8" stroke="#B56584" stroke-width="2.6"/><path d="M32 62 Q42 68 52 60" fill="none" stroke="#26C6DA" stroke-width="3" stroke-linecap="round"/>';
+    return flip +
+      '<ellipse cx="49" cy="84" rx="25" ry="6.5" fill="#C9B387" opacity="0.5"/>' +
+      '<polygon points="24,72 12,78 26,80" fill="#26C6DA" stroke="#B56584" stroke-width="2" stroke-linejoin="round"/>' +
+      '<polygon points="45,30 40,14 56,24" fill="#FFC2D9" stroke="#B56584" stroke-width="2.4" stroke-linejoin="round"/>' +
+      '<polygon points="42,21 40,14 48,19" fill="#26C6DA"/>' +
+      '<ellipse cx="50" cy="54" rx="24" ry="26" fill="#FFC2D9" stroke="#B56584" stroke-width="3"/>' +
+      '<ellipse cx="62" cy="63" rx="10" ry="13" fill="#FFF0F6"/>' +
+      '<path d="M58 60 Q63 64 67 60 M58 68 Q63 72 67 68" fill="none" stroke="#26C6DA" stroke-width="2.5" stroke-linecap="round"/>' +
+      sideWing +
+      '<circle cx="62" cy="42" r="10" fill="#FFF7FA" stroke="#26C6DA" stroke-width="2.5"/>' +
+      '<circle cx="63.5" cy="42" r="4.5" fill="#2B2230"/><circle cx="62" cy="40.4" r="1.7" fill="#FFF"/>' +
+      '<polygon points="71,44 82,48 71,52" fill="#FFB74D" stroke="#B87414" stroke-width="2" stroke-linejoin="round"/>' +
+      heroDirBeacon('RIGHT', '#26C6DA', '#E0F7FA') + bonk + '</g>';
+  }
+
+  function getHeroPortraitSvg(heroId) {
+    if (!heroId || heroId === 'tigey') return getIconSvg('tigey_head');
+    return getFriendSvg(heroId, true);
+  }
+
   /* ================= TIGEY MEEOWY DIRECTIONAL SPRITES ================= */
   /* All Tigey SVGs use a 100x100 coordinate box cleanly positioned inside any tile */
   function getTigeySvg(facing, mood) {
@@ -316,6 +688,111 @@
   }
 
   /* ================= BOARD FX & HINT OVERLAYS ================= */
+  function getHeroActionFxSvg(heroId, dir) {
+    if (!heroId || heroId === 'tigey') return getFlameBreathSvg(dir);
+    var rot = 0;
+    if (dir === 'DOWN') rot = 90;
+    else if (dir === 'LEFT') rot = 180;
+    else if (dir === 'UP') rot = 270;
+
+    if (heroId === 'hedgehog') {
+      return '<g class="fx-burst">' +
+        '<path d="M50 12 L59 34 L82 26 L70 46 L90 58 L67 64 L72 86 L50 72 L28 86 L33 64 L10 58 L30 46 L18 26 L41 34 Z" fill="#F59E0B" opacity="0.88"/>' +
+        '<circle cx="50" cy="50" r="16" fill="#FEF08A"/>' +
+        '<circle cx="24" cy="24" r="5" fill="#7C4F2B"/><circle cx="78" cy="76" r="5" fill="#7C4F2B"/>' +
+      '</g>';
+    }
+    if (heroId === 'owl') {
+      return '<g class="fx-burst">' +
+        '<circle cx="50" cy="50" r="34" fill="#26C6DA" opacity="0.28"/>' +
+        '<path d="M22 44 Q50 14 78 44" fill="none" stroke="#FFC2D9" stroke-width="8" stroke-linecap="round"/>' +
+        '<path d="M26 56 Q50 28 74 56" fill="none" stroke="#26C6DA" stroke-width="6" stroke-linecap="round"/>' +
+        '<path d="M50 20 L54 32 L66 36 L54 40 L50 52 L46 40 L34 36 L46 32 Z" fill="#E0F7FA"/>' +
+      '</g>';
+    }
+    if (heroId === 'leopard') {
+      return '<g class="fx-flame" transform="rotate(' + rot + ' 50 50)">' +
+        '<path d="M18 24 Q52 28 84 22" fill="none" stroke="#2EE85C" stroke-width="7" stroke-linecap="round"/>' +
+        '<path d="M14 50 Q52 54 88 48" fill="none" stroke="#86EFAC" stroke-width="8" stroke-linecap="round"/>' +
+        '<path d="M18 76 Q52 80 84 74" fill="none" stroke="#2EE85C" stroke-width="7" stroke-linecap="round"/>' +
+      '</g>';
+    }
+    if (heroId === 'seal') {
+      return '<g class="fx-flame" transform="rotate(' + rot + ' 50 50)">' +
+        '<path d="M14 50 C30 22 68 20 88 50 C68 80 30 78 14 50 Z" fill="#38BDF8" opacity="0.88"/>' +
+        '<circle cx="42" cy="36" r="7" fill="#E0F2FE"/><circle cx="64" cy="48" r="9" fill="#FFFFFF" opacity="0.85"/><circle cx="46" cy="64" r="6" fill="#BAE6FD"/>' +
+      '</g>';
+    }
+    if (heroId === 'fox') {
+      return '<g class="fx-burst">' +
+        '<path d="M50 18 A32 32 0 1 1 20 62" fill="none" stroke="#F97316" stroke-width="7" stroke-linecap="round"/>' +
+        '<path d="M50 28 A22 22 0 1 1 30 56" fill="none" stroke="#FDE047" stroke-width="5" stroke-linecap="round"/>' +
+        '<ellipse cx="76" cy="28" rx="9" ry="5" transform="rotate(-30 76 28)" fill="#FB923C"/>' +
+        '<ellipse cx="26" cy="72" rx="9" ry="5" transform="rotate(25 26 72)" fill="#FACC15"/>' +
+      '</g>';
+    }
+    if (heroId === 'squirrel') {
+      return '<g class="fx-flame" transform="rotate(' + rot + ' 50 50)">' +
+        '<path d="M16 50 H60" stroke="#FDE047" stroke-width="6" stroke-linecap="round" stroke-dasharray="6 6"/>' +
+        '<ellipse cx="72" cy="50" rx="13" ry="11" fill="#B8763E" stroke="#5C3414" stroke-width="2.6"/>' +
+        '<path d="M62 39 C56 44 56 56 62 61 Z" fill="#6E401C"/>' +
+      '</g>';
+    }
+    return getFlameBreathSvg(dir);
+  }
+
+  function getHeroActionIconSvg(heroId) {
+    if (!heroId || heroId === 'tigey') return getCommandIconSvg('FIRE');
+    if (heroId === 'hedgehog') {
+      // Spiky curled roll-crush ball + spin arrow
+      return '<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">' +
+        '<path d="M24 6 L29 12 L37 10 L36 18 L43 22 L38 28 L42 35 L34 36 L32 43 L24 39 L16 43 L14 36 L6 35 L10 28 L5 22 L12 18 L11 10 L19 12 Z" fill="#FFF3DC" stroke="#FFFFFF" stroke-width="1.2" stroke-linejoin="round"/>' +
+        '<path d="M17 22 A8 8 0 1 1 28 30" fill="none" stroke="#6B3B18" stroke-width="3.6" stroke-linecap="round"/>' +
+        '<polygon points="29,25 32,33 24,31" fill="#6B3B18"/>' +
+      '</svg>';
+    }
+    if (heroId === 'owl') {
+      // Spreading turquoise-trimmed wings + swoop up-forward chevron
+      return '<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">' +
+        '<path d="M24 30 C16 14 5 12 6 24 C7 32 15 34 24 32 C33 34 41 32 42 24 C43 12 32 14 24 30 Z" fill="#FFFFFF" stroke="#E0F7FA" stroke-width="1.5" stroke-linejoin="round"/>' +
+        '<path d="M11 23 Q17 27 22 28 M37 23 Q31 27 26 28" fill="none" stroke="#26C6DA" stroke-width="3" stroke-linecap="round"/>' +
+        '<path d="M18 14 L24 8 L30 14" fill="none" stroke="#E0F7FA" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '</svg>';
+    }
+    if (heroId === 'leopard') {
+      // Three gleaming claw-swipe arcs
+      return '<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">' +
+        '<path d="M10 34 Q22 18 36 10" fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round"/>' +
+        '<path d="M14 40 Q26 24 40 16" fill="none" stroke="#DCFCE7" stroke-width="4.5" stroke-linecap="round"/>' +
+        '<path d="M8 26 Q18 14 28 8" fill="none" stroke="#DCFCE7" stroke-width="4" stroke-linecap="round"/>' +
+      '</svg>';
+    }
+    if (heroId === 'seal') {
+      // Joyful splashing wave + water drops
+      return '<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">' +
+        '<path d="M7 33 C11 19 23 13 31 19 C26 21 25 26 30 27 C34 28 38 25 41 29 C38 37 14 40 7 33 Z" fill="#FFFFFF"/>' +
+        '<circle cx="15" cy="14" r="3.2" fill="#E0F2FE"/><circle cx="36" cy="14" r="2.8" fill="#E0F2FE"/>' +
+      '</svg>';
+    }
+    if (heroId === 'fox') {
+      // Swirling wind gust
+      return '<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">' +
+        '<path d="M8 20 H29 C34 20 36 13 31 11 C27 10 25 13 26 16" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round"/>' +
+        '<path d="M6 28 H35 C41 28 42 36 36 38 C32 39 29 36 31 33" fill="none" stroke="#FEF08A" stroke-width="4" stroke-linecap="round"/>' +
+        '<path d="M12 36 H24" fill="none" stroke="#FFFFFF" stroke-width="3.6" stroke-linecap="round"/>' +
+      '</svg>';
+    }
+    if (heroId === 'squirrel') {
+      // Bouncy acorn
+      return '<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">' +
+        '<ellipse cx="24" cy="29" rx="11" ry="12" fill="#FFF3DC"/>' +
+        '<path d="M11 22 C11 13 37 13 37 22 Z" fill="#FFFFFF" stroke="#FEF3C7" stroke-width="1.5"/>' +
+        '<path d="M24 14 V8" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round"/>' +
+      '</svg>';
+    }
+    return getCommandIconSvg('FIRE');
+  }
+
   function getFlameBreathSvg(dir) {
     var rot = 0;
     if (dir === 'DOWN') rot = 90;
@@ -788,6 +1265,10 @@
   }
 
   root.TigeyArt = {
+    getHeroSvg: getHeroSvg,
+    getHeroPortraitSvg: getHeroPortraitSvg,
+    getHeroActionIconSvg: getHeroActionIconSvg,
+    getHeroActionFxSvg: getHeroActionFxSvg,
     getTigeySvg: getTigeySvg,
     getWallSvg: getWallSvg,
     getIceBlockSvg: getIceBlockSvg,

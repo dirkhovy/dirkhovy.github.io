@@ -1,0 +1,17 @@
+{
+  "name": "Tigey Meeowy",
+  "short_name": "Tigey",
+  "description": "A cheerful kid-friendly coding labyrinth game featuring Tigey Meeowy and animal friends.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FFF7E8",
+  "theme_color": "#FFF6E5",
+  "icons": [
+    {
+      "src": "./icon-180.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}

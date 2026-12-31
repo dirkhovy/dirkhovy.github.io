@@ -92,8 +92,11 @@
     return steps;
   }
 
-  /* Shared single-step simulation used by UI playback, queue fire previews, hints, and tests */
-  function simulateStep(level, state, cmd) {
+  /* Shared single-step simulation used by UI playback, queue previews, hints, and tests
+   * heroMode: 'CLEAR' (default: clears obstacle ahead in place) | 'FLY_ONTO' (owl: flies onto tile ahead, clearing obstacle in 1 step)
+   */
+  function simulateStep(level, state, cmd, heroMode) {
+    var mode = heroMode || 'CLEAR';
     var rows = level.rows;
     var cols = level.cols;
     var r = state.row;
@@ -167,6 +170,65 @@
       var fr = r + fd[0];
       var fc = c + fd[1];
 
+      if (mode === 'FLY_ONTO') {
+        if (fr >= 0 && fr < rows && fc >= 0 && fc < cols) {
+          var targetTile = level.grid[fr][fc];
+          if (targetTile === TILES.FIREABLE) {
+            var owlObsIdx = level.obstacleMap[coordKey(fr, fc)];
+            if (owlObsIdx !== undefined && ((mask & (1 << owlObsIdx)) === 0)) {
+              var clearedNext = mask | (1 << owlObsIdx);
+              return {
+                state: { row: fr, col: fc, facing: f, clearedMask: clearedNext, won: false, bonked: false },
+                event: 'FLY_ONTO',
+                dir: f,
+                fromRow: r,
+                fromCol: c,
+                toRow: fr,
+                toCol: fc,
+                targetRow: fr,
+                targetCol: fc,
+                obstacleIndex: owlObsIdx
+              };
+            }
+            return {
+              state: { row: fr, col: fc, facing: f, clearedMask: mask, won: false, bonked: false },
+              event: 'FLY_MOVE',
+              dir: f,
+              fromRow: r,
+              fromCol: c,
+              toRow: fr,
+              toCol: fc,
+              targetRow: fr,
+              targetCol: fc
+            };
+          }
+          if (targetTile === TILES.FLOOR || targetTile === TILES.GOAL) {
+            var flyWon = (fr === level.goal.row && fc === level.goal.col);
+            return {
+              state: { row: fr, col: fc, facing: f, clearedMask: mask, won: flyWon, bonked: false },
+              event: flyWon ? 'WIN' : 'FLY_MOVE',
+              isFly: true,
+              dir: f,
+              fromRow: r,
+              fromCol: c,
+              toRow: fr,
+              toCol: fc,
+              targetRow: fr,
+              targetCol: fc
+            };
+          }
+        }
+        return {
+          state: { row: r, col: c, facing: f, clearedMask: mask, won: false, bonked: false },
+          event: 'PUFF',
+          dir: f,
+          fromRow: r,
+          fromCol: c,
+          targetRow: fr,
+          targetCol: fc
+        };
+      }
+
       if (fr >= 0 && fr < rows && fc >= 0 && fc < cols && level.grid[fr][fc] === TILES.FIREABLE) {
         var fObsIdx = level.obstacleMap[coordKey(fr, fc)];
         if (fObsIdx !== undefined && ((mask & (1 << fObsIdx)) === 0)) {
@@ -204,8 +266,9 @@
     };
   }
 
-  /* Simulate entire queue and also collect facing direction for each FIRE card slot */
-  function simulateQueue(level, queue) {
+  /* Simulate entire queue and also collect facing direction for each action card slot */
+  function simulateQueue(level, queue, heroMode) {
+    var mode = heroMode || level.heroMode || 'CLEAR';
     var steps = expandQueue(queue);
     var state = createInitialState(level);
     var trace = [];
@@ -222,7 +285,7 @@
       if (halted) {
         continue;
       }
-      var res = simulateStep(level, state, step.cmd);
+      var res = simulateStep(level, state, step.cmd, mode);
       trace.push({
         step: step,
         result: res
@@ -248,16 +311,19 @@
     };
   }
 
-  function computeQueueFireDirections(level, queue) {
-    return simulateQueue(level, queue).fireDirectionsBySlot;
+  function computeQueueFireDirections(level, queue, heroMode) {
+    return simulateQueue(level, queue, heroMode).fireDirectionsBySlot;
   }
 
   /* State-Space BFS Solver over (row, col, facing, clearedObstaclesBitmask)
    * Legal transitions (cost 1 each):
    *   - MOVE(dir) if adjacent tile is in bounds and currently passable (updates row, col, facing)
-   *   - FIRE only if adjacent tile in current facing is an uncleared fireable obstacle
+   *   - FIRE (hero action):
+   *       CLEAR mode: stays on (r, c), clears uncleared fireable obstacle at (fr, fc)
+   *       FLY_ONTO mode (Owl): flies onto (fr, fc) and clears uncleared fireable obstacle in 1 step
    */
-  function solveMaze(level, startStateOverride, maxVisited) {
+  function solveMaze(level, startStateOverride, maxVisited, heroMode) {
+    var mode = heroMode || level.heroMode || 'CLEAR';
     var rows = level.rows;
     var cols = level.cols;
     var goalR = level.goal.row;
@@ -357,7 +423,7 @@
         }
       }
 
-      // 2. Try FIRE in current facing direction (only if uncleared fireable obstacle)
+      // 2. Try hero obstacle action ('FIRE') in current facing direction
       var fDirName = DIRS[f];
       var fDelta = DIR_DELTA[fDirName];
       var fr = r + fDelta[0];
@@ -366,15 +432,17 @@
         var foIdx = obstacleMap[coordKey(fr, fc)];
         if (foIdx !== undefined && ((mask & (1 << foIdx)) === 0)) {
           var nextMask = mask | (1 << foIdx);
-          var fireKey = makeKey(r, c, f, nextMask);
+          var nextR = (mode === 'FLY_ONTO') ? fr : r;
+          var nextC = (mode === 'FLY_ONTO') ? fc : c;
+          var fireKey = makeKey(nextR, nextC, f, nextMask);
           if (!visited[fireKey]) {
             visited[fireKey] = 1;
             visitedCount++;
             if (visitedCount > limit) {
               return { solvable: false, optimalLength: -1, optimalSolution: [], finalMask: 0 };
             }
-            qR.push(r);
-            qC.push(c);
+            qR.push(nextR);
+            qC.push(nextC);
             qF.push(f);
             qM.push(nextMask);
             qParent.push(curIdx);
@@ -393,7 +461,8 @@
   }
 
   /* Construct a normalized Level object and attach BFS solution */
-  function createLevelFromGrid(grid, start, goal, initialFacing, theme) {
+  function createLevelFromGrid(grid, start, goal, initialFacing, theme, heroMode) {
+    var mode = heroMode || 'CLEAR';
     var g = cloneGrid(grid);
     var rows = g.length;
     var cols = g[0].length;
@@ -412,13 +481,14 @@
       obstacles: obs.obstacles,
       obstacleMap: obs.obstacleMap,
       theme: theme || 'ice',
+      heroMode: mode,
       targetSteps: 0,
       optimalSolution: [],
       optimalLength: -1,
       solvable: false,
       isFallback: false
     };
-    var sol = solveMaze(level);
+    var sol = solveMaze(level, null, null, mode);
     level.solvable = sol.solvable;
     level.optimalLength = sol.optimalLength;
     level.optimalSolution = sol.optimalSolution;
@@ -426,15 +496,23 @@
     return level;
   }
 
-  /* Two-Tier Smart Hint Computation
-   * Evaluates current player queue prefix against ALL valid shortest paths
-   * by re-running BFS from each reached state so alternative valid prefixes
-   * are never falsely flagged as wrong.
-   */
-  function computeHint(level, queue) {
-    // 1. If the player's queue already reaches the rainbow goal (even with a clever detour!),
-    // encourage pressing Play!
-    var fullSim = simulateQueue(level, queue);
+  function recomputeSolutionForHero(level, heroMode) {
+    var mode = heroMode || 'CLEAR';
+    level.heroMode = mode;
+    var sol = solveMaze(level, null, null, mode);
+    level.solvable = sol.solvable;
+    level.optimalLength = sol.optimalLength;
+    level.optimalSolution = sol.optimalSolution;
+    if (sol.solvable && sol.optimalLength >= 1) {
+      level.targetSteps = sol.optimalLength;
+    }
+    return level;
+  }
+
+  /* Two-Tier Smart Hint Computation */
+  function computeHint(level, queue, heroMode) {
+    var mode = heroMode || level.heroMode || 'CLEAR';
+    var fullSim = simulateQueue(level, queue, mode);
     if (fullSim.won) {
       return {
         status: 'READY_TO_PLAY',
@@ -448,7 +526,7 @@
 
     var steps = expandQueue(queue);
     var curState = createInitialState(level);
-    var baseSol = solveMaze(level, curState);
+    var baseSol = solveMaze(level, curState, null, mode);
     if (!baseSol.solvable) {
       return {
         status: 'UNSOLVABLE',
@@ -463,10 +541,10 @@
 
     for (var i = 0; i < steps.length; i++) {
       var step = steps[i];
-      var res = simulateStep(level, curState, step.cmd);
+      var res = simulateStep(level, curState, step.cmd, mode);
 
       if (res.event === 'BONK' || res.event === 'PUFF') {
-        var fixSol1 = solveMaze(level, curState);
+        var fixSol1 = solveMaze(level, curState, null, mode);
         return {
           status: 'MISTAKE',
           divergingSlot: step.slotIndex,
@@ -477,9 +555,9 @@
         };
       }
 
-      var afterSol = solveMaze(level, res.state);
+      var afterSol = solveMaze(level, res.state, null, mode);
       if (!afterSol.solvable || afterSol.optimalLength !== curDist - 1) {
-        var fixSol2 = solveMaze(level, curState);
+        var fixSol2 = solveMaze(level, curState, null, mode);
         return {
           status: 'MISTAKE',
           divergingSlot: step.slotIndex,
@@ -494,8 +572,7 @@
       curDist = afterSol.optimalLength;
     }
 
-    // Entire prefix is on a valid shortest path!
-    var nextSol = solveMaze(level, curState);
+    var nextSol = solveMaze(level, curState, null, mode);
     var nextCmd = nextSol.solvable && nextSol.optimalSolution.length > 0 ? nextSol.optimalSolution[0] : null;
     if (!nextCmd) {
       return {
@@ -666,8 +743,9 @@
   }
 
   /* Verify every required obstacle is strictly essential (not bypassable in <= N steps) */
-  function verifyObstacles(level, targetSteps, requiredFireCount, allowDecoyObstacle) {
-    var sol = solveMaze(level);
+  function verifyObstacles(level, targetSteps, requiredFireCount, allowDecoyObstacle, heroMode) {
+    var mode = heroMode || level.heroMode || 'CLEAR';
+    var sol = solveMaze(level, null, null, mode);
     if (!sol.solvable || sol.optimalLength !== targetSteps) return false;
 
     var totalObs = level.obstacles.length;
@@ -682,15 +760,13 @@
       // Test replacing obstacle i with an unbreakable WALL
       var testGrid = cloneGrid(level.grid);
       testGrid[level.obstacles[i].row][level.obstacles[i].col] = TILES.WALL;
-      var testLevel = createLevelFromGrid(testGrid, level.start, level.goal, level.initialFacing, level.theme);
+      var testLevel = createLevelFromGrid(testGrid, level.start, level.goal, level.initialFacing, level.theme, mode);
       var isEssential = (!testLevel.solvable || testLevel.optimalLength > targetSteps);
 
       if (isEssential) {
         essentialCount++;
       } else {
-        // Non-essential obstacle!
         if (!allowDecoyObstacle) return false;
-        // Decoy obstacle should not be wasted on the optimal path
         if (usedInCanonical) return false;
       }
     }
@@ -701,14 +777,16 @@
   }
 
   /* Verify replay via shared simulateStep reaches GOAL with zero bonks */
-  function verifyReplay(level) {
-    var sim = simulateQueue(level, level.optimalSolution);
+  function verifyReplay(level, heroMode) {
+    var mode = heroMode || level.heroMode || 'CLEAR';
+    var sim = simulateQueue(level, level.optimalSolution, mode);
     return sim.won && !sim.bonked && sim.stepsTrace.length === level.optimalLength;
   }
 
   /* Verify initialFacing aligns with first move or first adjacent obstacle */
-  function alignAndVerifyFacing(level, targetSteps) {
-    var sol = solveMaze(level);
+  function alignAndVerifyFacing(level, targetSteps, heroMode) {
+    var mode = heroMode || level.heroMode || 'CLEAR';
+    var sol = solveMaze(level, null, null, mode);
     if (!sol.solvable || sol.optimalLength !== targetSteps || sol.optimalSolution.length === 0) {
       return null;
     }
@@ -722,9 +800,8 @@
       }
       return null;
     }
-    // First command is a MOVE direction
     if (level.initialFacing !== firstCmd) {
-      var aligned = createLevelFromGrid(level.grid, level.start, level.goal, firstCmd, level.theme);
+      var aligned = createLevelFromGrid(level.grid, level.start, level.goal, firstCmd, level.theme, mode);
       if (!aligned.solvable || aligned.optimalLength !== targetSteps) return null;
       if (aligned.optimalSolution[0] !== firstCmd && aligned.optimalSolution[0] !== 'FIRE') return null;
       return aligned;
@@ -873,16 +950,57 @@
       '##.###',
       '##F.G#',
       '######'
+    ], 'RIGHT'),
+    '3_fly': parseTemplate([
+      '####',
+      'SF.#',
+      '##G#'
+    ], 'RIGHT'),
+    '4_fly': parseTemplate([
+      'S.F.#',
+      '###G#',
+      '#####'
+    ], 'RIGHT'),
+    '5_fly': parseTemplate([
+      '#.##.',
+      'S.F.#',
+      '###.#',
+      '###G#'
+    ], 'RIGHT'),
+    '6_fly': parseTemplate([
+      '#.####',
+      'S.F.##',
+      '###.##',
+      '###.G#',
+      '######'
+    ], 'RIGHT'),
+    '7_fly': parseTemplate([
+      '#.####',
+      'S.F.##',
+      '###.##',
+      '###F.#',
+      '####G#'
+    ], 'RIGHT'),
+    '8_fly': parseTemplate([
+      '#.####',
+      'S.F.##',
+      '###.##',
+      '###F##',
+      '#G..##'
     ], 'RIGHT')
   };
 
   /* Verified fallback builder: guarantees exact target length N */
-  function buildFallback(targetSteps, allowFire, theme, rng) {
-    var fireKey = (allowFire && targetSteps >= 3) ? 'fire' : 'nofire';
+  function buildFallback(targetSteps, allowFire, theme, rng, heroMode) {
+    var mode = heroMode || 'CLEAR';
+    var fireKey = 'nofire';
+    if (allowFire && targetSteps >= 3) {
+      fireKey = (mode === 'FLY_ONTO') ? 'fly' : 'fire';
+    }
     var key = targetSteps + '_' + fireKey;
     var tpl = FALLBACK_TEMPLATES[key];
     var tx = transformTemplate(tpl, rng);
-    var level = createLevelFromGrid(tx.grid, tx.start, tx.goal, tx.facing, theme);
+    var level = createLevelFromGrid(tx.grid, tx.start, tx.goal, tx.facing, theme, mode);
     level.isFallback = true;
     level.targetSteps = targetSteps;
     return level;
@@ -897,6 +1015,7 @@
 
     var allowFire = opts.allowFire !== undefined ? !!opts.allowFire : true;
     var theme = opts.theme || 'ice';
+    var heroMode = opts.heroMode || 'CLEAR';
     var straightOnly = !!opts.straightOnly;
     var rng = typeof opts.rng === 'function' ? opts.rng : Math.random;
     var maxAttempts = opts.maxAttempts || 260;
@@ -917,7 +1036,6 @@
     var allowDecoyObstacle = useFire && targetSteps >= 6;
 
     for (var attempt = 0; attempt < maxAttempts; attempt++) {
-      // If 2 required fire obstacles is taking many attempts, gracefully try 1 required + optional decoy
       var reqFire = requiredFire;
       if (attempt > 130 && reqFire === 2) {
         reqFire = 1;
@@ -926,7 +1044,8 @@
       var size = pickGridSize(targetSteps, rng);
       var rows = size.rows;
       var cols = size.cols;
-      var moveLen = targetSteps - reqFire;
+      // In FLY_ONTO mode (Owl), flying onto an obstacle tile also moves onto it (cost = 1 total, not 2!)
+      var moveLen = (heroMode === 'FLY_ONTO') ? targetSteps : (targetSteps - reqFire);
       if (moveLen < 2) continue;
 
       var minTurns = 0;
@@ -935,7 +1054,7 @@
       else if (targetSteps <= 5) minTurns = 1;
       else minTurns = 2;
 
-      var allowStartFire = (targetSteps === 3 && reqFire === 1) || (targetSteps >= 4 && reqFire === 2 && rng() < 0.35);
+      var allowStartFire = (targetSteps === 3 && reqFire === 1) || (targetSteps >= 4 && reqFire >= 1 && rng() < 0.35);
 
       var path = carvePath(rows, cols, moveLen, {
         straightOnly: (targetSteps === 2 && (straightOnly || rng() < 0.72)),
@@ -968,7 +1087,6 @@
       var goal = path[path.length - 1];
       grid[goal.row][goal.col] = TILES.GOAL;
 
-      // Place decorative corner stones for Step 2 (never blocking path)
       if (openMeadow) {
         var stoneCount = straightOnly ? randInt(rng, 0, 2) : randInt(rng, 1, 3);
         for (var st = 0; st < stoneCount; st++) {
@@ -980,9 +1098,9 @@
         }
       }
 
-      // Identify valid fire positions along path
+      // Identify valid fire/action positions along path
       var validFireIndices = [];
-      if (targetSteps === 3 && reqFire === 1) {
+      if (targetSteps === 3 && reqFire === 1 && heroMode !== 'FLY_ONTO') {
         validFireIndices.push(1);
       } else {
         for (var fi = 1; fi < path.length - 1; fi++) {
@@ -1003,7 +1121,6 @@
         grid[cell.row][cell.col] = TILES.FIREABLE;
       }
 
-      // Determine initial facing: always face first path step (either obstacle at path[1] or first move)
       var initialFacing = dirBetween(path[0].row, path[0].col, path[1].row, path[1].col);
 
       // Carve cozy decoy branches & extra meadow space (for N >= 3) without introducing shortcuts
@@ -1026,7 +1143,6 @@
               if (bnr < 0 || bnr >= rows || bnc < 0 || bnc >= cols) continue;
               if (grid[bnr][bnc] !== TILES.WALL) continue;
 
-              // Check that opening (bnr, bnc) doesn't touch any non-parent open tile (keeps dead-end clean!)
               var openNeighbors = 0;
               for (var na = 0; na < 4; na++) {
                 var nad = DIR_DELTA[DIRS[na]];
@@ -1049,30 +1165,28 @@
           }
         }
 
-        // Optional decoy fireable obstacle on Steps 6-8 (when we have 1 required fire obstacle)
         if (allowDecoyObstacle && reqFire === 1 && decoyCells.length > 0 && rng() < 0.35) {
           var dcCell = decoyCells[randInt(rng, 0, decoyCells.length - 1)];
           grid[dcCell.row][dcCell.col] = TILES.FIREABLE;
         }
       }
 
-      // Create & verify via exact state-space BFS
-      var candidate = createLevelFromGrid(grid, start, goal, initialFacing, theme);
+      // Create & verify via exact state-space BFS for heroMode
+      var candidate = createLevelFromGrid(grid, start, goal, initialFacing, theme, heroMode);
       if (!candidate.solvable || candidate.optimalLength !== targetSteps) continue;
 
-      candidate = alignAndVerifyFacing(candidate, targetSteps);
+      candidate = alignAndVerifyFacing(candidate, targetSteps, heroMode);
       if (!candidate) continue;
 
-      if (!verifyObstacles(candidate, targetSteps, reqFire, allowDecoyObstacle)) continue;
-      if (!verifyReplay(candidate)) continue;
+      if (!verifyObstacles(candidate, targetSteps, reqFire, allowDecoyObstacle, heroMode)) continue;
+      if (!verifyReplay(candidate, heroMode)) continue;
 
       candidate.targetSteps = targetSteps;
       candidate.isFallback = false;
       return candidate;
     }
 
-    // Retry budget exhausted — use verified handcrafted fallback template
-    return buildFallback(targetSteps, allowFire, theme, rng);
+    return buildFallback(targetSteps, allowFire, theme, rng, heroMode);
   }
 
   /* Simple seeded PRNG (Mulberry32) for deterministic testing */
@@ -1095,6 +1209,7 @@
     cloneGrid: cloneGrid,
     createInitialState: createInitialState,
     createLevelFromGrid: createLevelFromGrid,
+    recomputeSolutionForHero: recomputeSolutionForHero,
     expandQueue: expandQueue,
     simulateStep: simulateStep,
     simulateQueue: simulateQueue,

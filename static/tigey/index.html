@@ -2,13 +2,14 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; object-src 'none'; base-uri 'self';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'sha256-T8rNlBPZKlS5azRry3CBndyujYPfJKQA97jmGE5yYIk='; object-src 'none'; base-uri 'self';">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Tigey Meeowy">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="theme-color" content="#FFF6E5">
   <title>Tigey Meeowy</title>
+  <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png">
   <link rel="icon" type="image/png" href="./icon-180.png">
   <link rel="stylesheet" href="./styles.css">
@@ -18,9 +19,9 @@
     <!-- Top Header Bar -->
     <header class="top-bar" role="banner">
       <div class="top-left">
-        <div class="brand-badge" id="brand-badge" aria-label="Tigey Meeowy">
+        <button type="button" class="brand-badge" id="brand-badge" aria-label="Choose Hero">
           <span class="brand-icon" id="brand-tigey-icon"></span>
-        </div>
+        </button>
         <div class="level-pill" id="level-pill" aria-label="Step Difficulty">
           <span class="level-pips" id="level-pips"></span>
           <span class="level-number" id="level-number">2</span>
@@ -173,10 +174,10 @@
     <div class="win-overlay hidden" id="win-overlay" role="dialog" aria-label="Level Complete">
       <div class="win-card" id="win-card">
         <div class="win-stars" id="win-stars"></div>
-        <div class="win-unlock hidden" id="win-unlock">
-          <div class="win-unlock-art" id="win-unlock-art"></div>
-          <div class="win-unlock-sparkle" id="win-unlock-sparkle"></div>
-        </div>
+        <button type="button" class="win-unlock hidden" id="win-unlock" aria-label="Play as New Friend">
+          <span class="win-unlock-art" id="win-unlock-art"></span>
+          <span class="win-unlock-sparkle" id="win-unlock-sparkle"></span>
+        </button>
         <div class="win-actions">
           <button type="button" class="win-btn win-replay" id="btn-win-replay" aria-label="Play Again"></button>
           <button type="button" class="win-btn win-next" id="btn-win-next" aria-label="Next Maze"></button>
@@ -197,6 +198,10 @@
           <div class="modal-title-group">
             <span class="modal-title-icon" id="album-header-icon"></span>
             <span class="album-progress-pill" id="album-progress-pill">0 / 6</span>
+            <button type="button" class="album-tigey-pill" id="btn-select-tigey" aria-label="Play as Tigey Meeowy">
+              <span class="album-tigey-icon" id="album-tigey-icon"></span>
+              <span class="album-tigey-power" id="album-tigey-power"></span>
+            </button>
           </div>
           <button type="button" class="modal-close-btn" id="btn-close-album" aria-label="Close Friend Album"></button>
         </div>
@@ -283,5 +288,12 @@
   <script defer src="./art.js"></script>
   <script defer src="./confetti.js"></script>
   <script defer src="./app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(function () {});
+      });
+    }
+  </script>
 </body>
 </html>

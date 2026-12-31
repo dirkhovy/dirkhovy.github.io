@@ -104,8 +104,8 @@ button:disabled {
 }
 
 .brand-badge {
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   border-radius: 14px;
   background: #FFE5B4;
   border: 2px solid #F0B65B;
@@ -116,11 +116,18 @@ button:disabled {
   -webkit-justify-content: center;
   justify-content: center;
   box-shadow: 0 3px 0 #DF9E3C;
+  transition: transform 0.1s ease;
+}
+
+.brand-badge:active {
+  -webkit-transform: translateY(2px);
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #DF9E3C;
 }
 
 .brand-icon {
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   display: block;
 }
 
@@ -339,8 +346,9 @@ button:disabled {
 }
 
 .board-stage {
+  -webkit-flex: 1 1 auto;
+  flex: 1 1 auto;
   width: 100%;
-  height: 100%;
   min-width: 0;
   min-height: 0;
   display: -webkit-flex;
@@ -414,10 +422,10 @@ button:disabled {
 /* Controls Pane (Right side on Landscape/Desktop) */
 .controls-pane {
   position: relative;
-  -webkit-flex: 0 0 410px;
-  flex: 0 0 410px;
-  max-width: 44%;
-  min-width: 330px;
+  -webkit-flex: 0 0 382px;
+  flex: 0 0 382px;
+  max-width: 42%;
+  min-width: 320px;
   min-height: 0;
   display: -webkit-flex;
   display: flex;
@@ -520,6 +528,55 @@ button:disabled {
   background: #FF622E;
   border-color: #C9380A;
   box-shadow: 0 4px 0 #A62B06;
+}
+
+/* Hero-themed action card & button colors */
+.app.hero-leopard .cmd-btn.cmd-fire,
+.app.hero-leopard .tray-slot.cmd-FIRE,
+.app.hero-leopard .pop-btn.cmd-FIRE {
+  background: #22C55E;
+  border-color: #15803D;
+  box-shadow: 0 4px 0 #14532D;
+}
+
+.app.hero-seal .cmd-btn.cmd-fire,
+.app.hero-seal .tray-slot.cmd-FIRE,
+.app.hero-seal .pop-btn.cmd-FIRE {
+  background: #0EA5E9;
+  border-color: #0369A1;
+  box-shadow: 0 4px 0 #0C4A6E;
+}
+
+.app.hero-hedgehog .cmd-btn.cmd-fire,
+.app.hero-hedgehog .tray-slot.cmd-FIRE,
+.app.hero-hedgehog .pop-btn.cmd-FIRE {
+  background: #A86432;
+  border-color: #6B3B18;
+  box-shadow: 0 4px 0 #4D2A10;
+}
+
+.app.hero-fox .cmd-btn.cmd-fire,
+.app.hero-fox .tray-slot.cmd-FIRE,
+.app.hero-fox .pop-btn.cmd-FIRE {
+  background: #F97316;
+  border-color: #C2410C;
+  box-shadow: 0 4px 0 #9A3412;
+}
+
+.app.hero-squirrel .cmd-btn.cmd-fire,
+.app.hero-squirrel .tray-slot.cmd-FIRE,
+.app.hero-squirrel .pop-btn.cmd-FIRE {
+  background: #D97706;
+  border-color: #92400E;
+  box-shadow: 0 4px 0 #78350F;
+}
+
+.app.hero-owl .cmd-btn.cmd-fire,
+.app.hero-owl .tray-slot.cmd-FIRE,
+.app.hero-owl .pop-btn.cmd-FIRE {
+  background: #EC6FA4;
+  border-color: #00ACC1;
+  box-shadow: 0 4px 0 #00838F;
 }
 
 .tray-slot-icon {
@@ -1405,6 +1462,52 @@ button:disabled {
   font-weight: 900;
 }
 
+.album-tigey-pill {
+  height: 48px;
+  margin-left: 10px;
+  padding: 0 10px;
+  border-radius: 16px;
+  background: #FFF1D6;
+  border: 3px solid #E5A94C;
+  box-shadow: 0 3px 0 #C7892E;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
+}
+
+.album-tigey-pill.selected-hero {
+  background: #E6FAEE;
+  border-color: #2ECC71;
+  box-shadow: 0 0 0 3px rgba(46, 204, 113, 0.3), 0 3px 0 #1B9E53;
+}
+
+.album-tigey-icon {
+  width: 34px;
+  height: 34px;
+  display: block;
+  margin-right: 6px;
+}
+
+.album-tigey-power {
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  background: #FF622E;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-justify-content: center;
+  justify-content: center;
+}
+
+.album-tigey-power svg {
+  width: 17px;
+  height: 17px;
+  display: block;
+}
+
 .parent-title {
   margin: 0;
   font-size: 20px;
@@ -1464,6 +1567,42 @@ button:disabled {
   background: #FFFDF7;
   border-color: #F3B846;
   box-shadow: 0 4px 0 #DF9E2C;
+  cursor: pointer;
+  position: relative;
+}
+
+.album-card.unlocked:active {
+  -webkit-transform: translateY(2px);
+  transform: translateY(2px);
+}
+
+.album-card.selected-hero {
+  background: #E8FAEF;
+  border-color: #2ECC71;
+  box-shadow: 0 0 0 4px rgba(46, 204, 113, 0.32), 0 4px 0 #1B9E53;
+}
+
+.album-power-badge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  border: 2px solid #FFFFFF;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-justify-content: center;
+  justify-content: center;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.16);
+}
+
+.album-power-badge svg {
+  width: 20px;
+  height: 20px;
+  display: block;
 }
 
 .album-card.locked {
@@ -1496,8 +1635,13 @@ button:disabled {
 }
 
 .album-card.unlocked .album-clue {
-  background: #FFF2C4;
-  color: #8C5B00;
+  background: #2ECC71;
+  color: #FFFFFF;
+}
+
+.album-card.selected-hero .album-clue {
+  background: #D8F8E5;
+  color: #1A7F44;
 }
 
 .album-clue svg {
@@ -1505,6 +1649,18 @@ button:disabled {
   height: 15px;
   margin-right: 4px;
 }
+
+.album-card.unlocked:not(.selected-hero) .album-clue svg {
+  margin-right: 0;
+}
+
+.power-bg-tigey    { background: #FF622E; }
+.power-bg-leopard  { background: #22C55E; }
+.power-bg-seal     { background: #0EA5E9; }
+.power-bg-hedgehog { background: #A86432; }
+.power-bg-fox      { background: #F97316; }
+.power-bg-squirrel { background: #D97706; }
+.power-bg-owl      { background: #EC6FA4; }
 
 /* Parent Modal Body */
 .parent-body {
@@ -1633,29 +1789,15 @@ button:disabled {
   transform-origin: 50px 55px;
 }
 
+/* Pure translation animations on SVG <g> — 100% iOS 10.3.4 Safari safe (no CSS rotate/scale transform-origin quirks on SVG) */
 .tigey-inner.idle {
   -webkit-animation: tigeyBreathe 2.1s ease-in-out infinite;
   animation: tigeyBreathe 2.1s ease-in-out infinite;
 }
 
-.tigey-inner.hopping {
-  -webkit-animation: tigeyHop 0.36s ease-out;
-  animation: tigeyHop 0.36s ease-out;
-}
-
-.tigey-inner.bonk-RIGHT { -webkit-animation: bonkRight 0.48s ease; animation: bonkRight 0.48s ease; }
-.tigey-inner.bonk-LEFT  { -webkit-animation: bonkLeft 0.48s ease; animation: bonkLeft 0.48s ease; }
-.tigey-inner.bonk-UP    { -webkit-animation: bonkUp 0.48s ease; animation: bonkUp 0.48s ease; }
-.tigey-inner.bonk-DOWN  { -webkit-animation: bonkDown 0.48s ease; animation: bonkDown 0.48s ease; }
-
 .tigey-inner.dancing {
-  -webkit-animation: happyDance 0.65s ease-in-out infinite;
-  animation: happyDance 0.65s ease-in-out infinite;
-}
-
-.tigey-inner.breathing-fire {
-  -webkit-animation: firePuff 0.4s ease-out;
-  animation: firePuff 0.4s ease-out;
+  -webkit-animation: happyDance 0.6s ease-in-out infinite;
+  animation: happyDance 0.6s ease-in-out infinite;
 }
 
 .rainbow-shimmer {
@@ -1718,108 +1860,27 @@ body.reduced-motion .tigey-mover {
 }
 
 /* ================= KEYFRAMES ================= */
+/* Pure translateY keyframes for SVG <g> so iOS 10.3.4 Safari never mis-pivots CSS rotation/scale */
 @-webkit-keyframes tigeyBreathe {
-  0%, 100% { -webkit-transform: translateY(0) scaleY(1); transform: translateY(0) scaleY(1); }
-  50% { -webkit-transform: translateY(-2px) scaleY(1.03); transform: translateY(-2px) scaleY(1.03); }
+  0%, 100% { -webkit-transform: translateY(0); transform: translateY(0); }
+  50% { -webkit-transform: translateY(-2.5px); transform: translateY(-2.5px); }
 }
 @keyframes tigeyBreathe {
-  0%, 100% { -webkit-transform: translateY(0) scaleY(1); transform: translateY(0) scaleY(1); }
-  50% { -webkit-transform: translateY(-2px) scaleY(1.03); transform: translateY(-2px) scaleY(1.03); }
-}
-
-@-webkit-keyframes tigeyHop {
-  0% { -webkit-transform: translateY(0) scale(1); transform: translateY(0) scale(1); }
-  45% { -webkit-transform: translateY(-10px) scale(1.06, 0.96); transform: translateY(-10px) scale(1.06, 0.96); }
-  100% { -webkit-transform: translateY(0) scale(1); transform: translateY(0) scale(1); }
-}
-@keyframes tigeyHop {
-  0% { -webkit-transform: translateY(0) scale(1); transform: translateY(0) scale(1); }
-  45% { -webkit-transform: translateY(-10px) scale(1.06, 0.96); transform: translateY(-10px) scale(1.06, 0.96); }
-  100% { -webkit-transform: translateY(0) scale(1); transform: translateY(0) scale(1); }
-}
-
-@-webkit-keyframes firePuff {
-  0% { -webkit-transform: scale(1); transform: scale(1); }
-  35% { -webkit-transform: scale(1.1, 0.92); transform: scale(1.1, 0.92); }
-  100% { -webkit-transform: scale(1); transform: scale(1); }
-}
-@keyframes firePuff {
-  0% { -webkit-transform: scale(1); transform: scale(1); }
-  35% { -webkit-transform: scale(1.1, 0.92); transform: scale(1.1, 0.92); }
-  100% { -webkit-transform: scale(1); transform: scale(1); }
-}
-
-@-webkit-keyframes bonkRight {
-  0% { -webkit-transform: translateX(0) rotate(0deg); transform: translateX(0) rotate(0deg); }
-  30% { -webkit-transform: translateX(18px) scaleX(0.86) rotate(5deg); transform: translateX(18px) scaleX(0.86) rotate(5deg); }
-  58% { -webkit-transform: translateX(-8px) rotate(-6deg); transform: translateX(-8px) rotate(-6deg); }
-  80% { -webkit-transform: translateX(4px) rotate(3deg); transform: translateX(4px) rotate(3deg); }
-  100% { -webkit-transform: translateX(0) rotate(0deg); transform: translateX(0) rotate(0deg); }
-}
-@keyframes bonkRight {
-  0% { -webkit-transform: translateX(0) rotate(0deg); transform: translateX(0) rotate(0deg); }
-  30% { -webkit-transform: translateX(18px) scaleX(0.86) rotate(5deg); transform: translateX(18px) scaleX(0.86) rotate(5deg); }
-  58% { -webkit-transform: translateX(-8px) rotate(-6deg); transform: translateX(-8px) rotate(-6deg); }
-  80% { -webkit-transform: translateX(4px) rotate(3deg); transform: translateX(4px) rotate(3deg); }
-  100% { -webkit-transform: translateX(0) rotate(0deg); transform: translateX(0) rotate(0deg); }
-}
-
-@-webkit-keyframes bonkLeft {
-  0% { -webkit-transform: translateX(0) rotate(0deg); transform: translateX(0) rotate(0deg); }
-  30% { -webkit-transform: translateX(-18px) scaleX(0.86) rotate(-5deg); transform: translateX(-18px) scaleX(0.86) rotate(-5deg); }
-  58% { -webkit-transform: translateX(8px) rotate(6deg); transform: translateX(8px) rotate(6deg); }
-  80% { -webkit-transform: translateX(-4px) rotate(-3deg); transform: translateX(-4px) rotate(-3deg); }
-  100% { -webkit-transform: translateX(0) rotate(0deg); transform: translateX(0) rotate(0deg); }
-}
-@keyframes bonkLeft {
-  0% { -webkit-transform: translateX(0) rotate(0deg); transform: translateX(0) rotate(0deg); }
-  30% { -webkit-transform: translateX(-18px) scaleX(0.86) rotate(-5deg); transform: translateX(-18px) scaleX(0.86) rotate(-5deg); }
-  58% { -webkit-transform: translateX(8px) rotate(6deg); transform: translateX(8px) rotate(6deg); }
-  80% { -webkit-transform: translateX(-4px) rotate(-3deg); transform: translateX(-4px) rotate(-3deg); }
-  100% { -webkit-transform: translateX(0) rotate(0deg); transform: translateX(0) rotate(0deg); }
-}
-
-@-webkit-keyframes bonkUp {
-  0% { -webkit-transform: translateY(0); transform: translateY(0); }
-  30% { -webkit-transform: translateY(-18px) scaleY(0.86); transform: translateY(-18px) scaleY(0.86); }
-  60% { -webkit-transform: translateY(7px) rotate(-4deg); transform: translateY(7px) rotate(-4deg); }
-  82% { -webkit-transform: translateY(-3px) rotate(3deg); transform: translateY(-3px) rotate(3deg); }
-  100% { -webkit-transform: translateY(0); transform: translateY(0); }
-}
-@keyframes bonkUp {
-  0% { -webkit-transform: translateY(0); transform: translateY(0); }
-  30% { -webkit-transform: translateY(-18px) scaleY(0.86); transform: translateY(-18px) scaleY(0.86); }
-  60% { -webkit-transform: translateY(7px) rotate(-4deg); transform: translateY(7px) rotate(-4deg); }
-  82% { -webkit-transform: translateY(-3px) rotate(3deg); transform: translateY(-3px) rotate(3deg); }
-  100% { -webkit-transform: translateY(0); transform: translateY(0); }
-}
-
-@-webkit-keyframes bonkDown {
-  0% { -webkit-transform: translateY(0); transform: translateY(0); }
-  30% { -webkit-transform: translateY(18px) scaleY(0.86); transform: translateY(18px) scaleY(0.86); }
-  60% { -webkit-transform: translateY(-7px) rotate(4deg); transform: translateY(-7px) rotate(4deg); }
-  82% { -webkit-transform: translateY(3px) rotate(-3deg); transform: translateY(3px) rotate(-3deg); }
-  100% { -webkit-transform: translateY(0); transform: translateY(0); }
-}
-@keyframes bonkDown {
-  0% { -webkit-transform: translateY(0); transform: translateY(0); }
-  30% { -webkit-transform: translateY(18px) scaleY(0.86); transform: translateY(18px) scaleY(0.86); }
-  60% { -webkit-transform: translateY(-7px) rotate(4deg); transform: translateY(-7px) rotate(4deg); }
-  82% { -webkit-transform: translateY(3px) rotate(-3deg); transform: translateY(3px) rotate(-3deg); }
-  100% { -webkit-transform: translateY(0); transform: translateY(0); }
+  0%, 100% { -webkit-transform: translateY(0); transform: translateY(0); }
+  50% { -webkit-transform: translateY(-2.5px); transform: translateY(-2.5px); }
 }
 
 @-webkit-keyframes happyDance {
-  0%, 100% { -webkit-transform: translateY(0) rotate(0deg); transform: translateY(0) rotate(0deg); }
-  25% { -webkit-transform: translateY(-10px) rotate(-8deg); transform: translateY(-10px) rotate(-8deg); }
-  50% { -webkit-transform: translateY(0) rotate(0deg); transform: translateY(0) rotate(0deg); }
-  75% { -webkit-transform: translateY(-10px) rotate(8deg); transform: translateY(-10px) rotate(8deg); }
+  0%, 100% { -webkit-transform: translateY(0); transform: translateY(0); }
+  35% { -webkit-transform: translateY(-10px); transform: translateY(-10px); }
+  65% { -webkit-transform: translateY(-3px); transform: translateY(-3px); }
+  85% { -webkit-transform: translateY(-8px); transform: translateY(-8px); }
 }
 @keyframes happyDance {
-  0%, 100% { -webkit-transform: translateY(0) rotate(0deg); transform: translateY(0) rotate(0deg); }
-  25% { -webkit-transform: translateY(-10px) rotate(-8deg); transform: translateY(-10px) rotate(-8deg); }
-  50% { -webkit-transform: translateY(0) rotate(0deg); transform: translateY(0) rotate(0deg); }
-  75% { -webkit-transform: translateY(-10px) rotate(8deg); transform: translateY(-10px) rotate(8deg); }
+  0%, 100% { -webkit-transform: translateY(0); transform: translateY(0); }
+  35% { -webkit-transform: translateY(-10px); transform: translateY(-10px); }
+  65% { -webkit-transform: translateY(-3px); transform: translateY(-3px); }
+  85% { -webkit-transform: translateY(-8px); transform: translateY(-8px); }
 }
 
 @-webkit-keyframes gentleTwinkle {

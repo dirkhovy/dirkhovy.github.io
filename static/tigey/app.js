@@ -41,6 +41,7 @@
   var levelMeltedEverMask = 0;
   var lastSavedSlot = -1;
   var savedSlotFlashTimer = null;
+  var lastUnlockedFriendId = null;
 
   var activeSlotIndex = -1;
   var activeRepeatText = '';
@@ -60,7 +61,9 @@
   var boardFx = null;       // { kind: 'MELT'|'PUFF'|'FLAME', row, col, dir, fromRow, fromCol, theme }
   var wobbleObsIdx = -1;
   var moveSlideRaf = null;
-  var slideFrom = null;     // { row, col } for smooth rAF slide-hop
+  var actionAnimRaf = null;
+  var slideFrom = null;     // { row, col, highArc } for smooth rAF slide-hop
+  var pendingActionAnim = null; // { kind: 'ROLL'|'WHIRL'|'LUNGE'|'BONK', dir }
 
   /* Builder state */
   var builderSize = { rows: 4, cols: 5 };
@@ -92,13 +95,18 @@
     initBuilderBoard(4, 5);
     updateViewportLayout();
     loadNewAdventureLevel();
+    // Second layout pass for legacy iOS 10 Safari once initial flex paint settles
+    setTimeout(updateViewportLayout, 80);
 
     // Read-only state snapshot (no privileged mutation hooks exposed globally)
     root.TigeyApp = {
       getState: function () {
+        var hInfo = getActiveHeroInfo();
         return {
           mode: mode,
           isCustomPlay: isCustomPlay,
+          activeHero: hInfo.id,
+          heroMode: hInfo.mode,
           level: currentLevel ? {
             rows: currentLevel.rows,
             cols: currentLevel.cols,
@@ -123,8 +131,22 @@
     };
   }
 
+  function getActiveHeroId() {
+    return (data && data.settings && data.settings.activeHero) ? data.settings.activeHero : 'tigey';
+  }
+
+  function getActiveHeroInfo() {
+    return Store.getHeroInfo(getActiveHeroId());
+  }
+
+  function getActiveHeroMode() {
+    return getActiveHeroInfo().mode;
+  }
+
   function cacheDom() {
     dom.app = $('app');
+    dom.topBar = document.querySelector('.top-bar');
+    dom.brandBadge = $('brand-badge');
     dom.brandIcon = $('brand-tigey-icon');
     dom.levelPips = $('level-pips');
     dom.levelNumber = $('level-number');
@@ -146,6 +168,7 @@
     dom.parentHoldRing = $('parent-hold-ring');
 
     dom.playView = $('play-view');
+    dom.controlsPane = $('controls-pane');
     dom.customBanner = $('custom-play-banner');
     dom.btnExitCustom = $('btn-exit-custom');
     dom.iconExitCustom = $('icon-exit-custom');
@@ -178,6 +201,7 @@
     dom.clearConfirmBadge = $('clear-confirm-badge');
 
     dom.builderView = $('builder-view');
+    dom.builderControls = document.querySelector('.builder-controls');
     dom.builderStage = $('builder-board-stage');
     dom.builderSvgWrap = $('builder-svg-wrap');
     dom.builderStatusPill = $('builder-status-pill');
@@ -202,6 +226,9 @@
     dom.albumModal = $('album-modal');
     dom.albumHeaderIcon = $('album-header-icon');
     dom.albumProgressPill = $('album-progress-pill');
+    dom.btnSelectTigey = $('btn-select-tigey');
+    dom.albumTigeyIcon = $('album-tigey-icon');
+    dom.albumTigeyPower = $('album-tigey-power');
     dom.albumGrid = $('album-grid');
     dom.btnCloseAlbum = $('btn-close-album');
 
@@ -245,6 +272,8 @@
     dom.winUnlockSparkle.innerHTML = Art.getIconSvg('sparkle');
 
     dom.albumHeaderIcon.innerHTML = Art.getIconSvg('album');
+    dom.albumTigeyIcon.innerHTML = Art.getIconSvg('tigey_head');
+    dom.albumTigeyPower.innerHTML = Art.getHeroActionIconSvg('tigey');
     dom.btnCloseAlbum.innerHTML = Art.getIconSvg('close');
     dom.btnCloseParent.innerHTML = Art.getIconSvg('close');
 
@@ -263,36 +292,60 @@
     dom.btnBuilderBack.innerHTML = Art.getIconSvg('back');
   }
 
-  /* ================= VIEWPORT & BOARD SIZING ================= */
+  /* ================= VIEWPORT & BOARD SIZING (iOS 10.3.4+ SAFE) ================= */
   function updateViewportLayout() {
     var w = root.innerWidth || document.documentElement.clientWidth || 1024;
     var h = root.innerHeight || document.documentElement.clientHeight || 768;
+    var isPortrait = (w < 820 || h >= w);
 
     dom.app.style.height = h + 'px';
 
-    var classes = ['app'];
-    if (w < 820 || h >= w) {
+    var classes = ['app', 'hero-' + getActiveHeroId()];
+    if (isPortrait) {
       classes.push('layout-portrait');
     } else if (h <= 690) {
       classes.push('layout-compact');
     }
     dom.app.className = classes.join(' ');
 
+    var topBarH = (dom.topBar && dom.topBar.offsetHeight) ? dom.topBar.offsetHeight : (h <= 690 && !isPortrait ? 52 : 58);
+    var mainH = Math.max(200, h - topBarH);
+    if (dom.playView) dom.playView.style.height = mainH + 'px';
+    if (dom.builderView) dom.builderView.style.height = mainH + 'px';
+
     Confetti.resize();
     if (mode === 'PLAY' && currentLevel) {
-      sizeBoardContainer(dom.boardStage, dom.boardSvgWrap, currentLevel.rows, currentLevel.cols);
+      sizeBoardContainer(dom.boardStage, dom.boardSvgWrap, currentLevel.rows, currentLevel.cols, false, w, mainH, isPortrait);
     } else if (mode === 'BUILDER') {
-      sizeBoardContainer(dom.builderStage, dom.builderSvgWrap, builderSize.rows, builderSize.cols);
+      sizeBoardContainer(dom.builderStage, dom.builderSvgWrap, builderSize.rows, builderSize.cols, true, w, mainH, isPortrait);
     }
   }
 
-  function sizeBoardContainer(stageEl, wrapEl, rows, cols) {
+  function sizeBoardContainer(stageEl, wrapEl, rows, cols, isBuilder, viewW, mainH, isPortrait) {
     if (!stageEl || !wrapEl) return;
-    var availW = Math.max(160, stageEl.clientWidth - 28);
-    var availH = Math.max(140, stageEl.clientHeight - 28);
+    var w = viewW || root.innerWidth || document.documentElement.clientWidth || 1024;
+    var topBarH = (dom.topBar && dom.topBar.offsetHeight) ? dom.topBar.offsetHeight : 56;
+    var mH = mainH || Math.max(200, (root.innerHeight || document.documentElement.clientHeight || 768) - topBarH);
+    var portrait = (isPortrait !== undefined) ? isPortrait : (w < 820 || (root.innerHeight || 768) >= w);
+
+    var ctrlEl = isBuilder ? dom.builderControls : dom.controlsPane;
+    var bannerH = (!isBuilder && isCustomPlay) ? 56 : 0;
+
+    // Compute board space directly from viewport + controls (immune to iOS 10 flex height:100% collapse!)
+    var availW, availH;
+    if (portrait) {
+      var ctrlH = (ctrlEl && ctrlEl.offsetHeight > 80) ? ctrlEl.offsetHeight : 250;
+      availW = Math.max(180, w - 52);
+      availH = Math.max(180, mH - ctrlH - bannerH - 46);
+    } else {
+      var ctrlW = (ctrlEl && ctrlEl.offsetWidth > 180) ? ctrlEl.offsetWidth : 382;
+      availW = Math.max(200, w - ctrlW - 68);
+      availH = Math.max(200, mH - bannerH - 48);
+    }
+
     var tilePx = Math.floor(Math.min(availW / cols, availH / rows));
     if (tilePx < 36) tilePx = 36;
-    if (tilePx > 120) tilePx = 120;
+    if (tilePx > 160) tilePx = 160;
 
     var bw = tilePx * cols;
     var bh = tilePx * rows;
@@ -303,6 +356,8 @@
     if (svg) {
       svg.setAttribute('width', String(bw));
       svg.setAttribute('height', String(bh));
+      svg.style.width = bw + 'px';
+      svg.style.height = bh + 'px';
     }
   }
 
@@ -363,6 +418,7 @@
       targetSteps: target,
       allowFire: data.settings.allowFire,
       theme: theme,
+      heroMode: getActiveHeroMode(),
       straightOnly: straightOnly
     });
 
@@ -388,7 +444,8 @@
 
   function resetForLevel() {
     queue = [];
-    maxSlots = Math.min(12, Math.max(4, currentLevel.optimalLength + 2));
+    var cap = isCustomPlay ? 16 : 12;
+    maxSlots = Math.min(cap, Math.max(4, currentLevel.optimalLength + 2));
     levelAlreadyWon = false;
     levelMeltedEverMask = 0;
     resetTigeyToStart();
@@ -422,7 +479,12 @@
       cancelAnimationFrame(moveSlideRaf);
       moveSlideRaf = null;
     }
+    if (actionAnimRaf !== null) {
+      cancelAnimationFrame(actionAnimRaf);
+      actionAnimRaf = null;
+    }
     slideFrom = null;
+    pendingActionAnim = null;
   }
 
   function resetTigeyToStart() {
@@ -465,13 +527,17 @@
   }
 
   function renderTopBar() {
-    // Level pips (2..8 => 7 pips)
+    var heroId = getActiveHeroId();
+    dom.brandIcon.innerHTML = Art.getHeroPortraitSvg(heroId);
+
+    // Level pips (2..8 => 7 pips, clamped safely for visual pips)
     var step = currentLevel ? currentLevel.targetSteps : getActiveTargetStep();
+    var pipStep = Math.max(2, Math.min(8, step));
     var pipsHtml = '';
     for (var s = 2; s <= 8; s++) {
       var cls = 'level-pip';
-      if (s < step) cls += ' active';
-      else if (s === step) cls += ' current';
+      if (s < pipStep) cls += ' active';
+      else if (s === pipStep) cls += ' current';
       pipsHtml += '<span class="' + cls + '"></span>';
     }
     dom.levelPips.innerHTML = pipsHtml;
@@ -556,22 +622,24 @@
       }
     }
 
-    // Layer 5: Tigey Meeowy Sprite
+    // Layer 5: Active Hero Sprite (Tigey or Selected Unlocked Friend)
+    var heroId = getActiveHeroId();
     var startX = (animateMove && slideFrom && !data.settings.reducedMotion) ? slideFrom.col * 100 : simState.col * 100;
     var startY = (animateMove && slideFrom && !data.settings.reducedMotion) ? slideFrom.row * 100 : simState.row * 100;
     parts.push('<g id="tigey-mover" class="tigey-mover instant" transform="translate(' + startX + ',' + startY + ')">');
     parts.push('<g id="tigey-inner" class="tigey-inner ' + tigeyAnim + '">');
-    parts.push(Art.getTigeySvg(simState.facing, tigeyMood));
+    parts.push(Art.getHeroSvg(heroId, simState.facing, tigeyMood));
     parts.push('</g></g>');
 
-    // Layer 6: Transient Fire / Melt / Puff FX
+    // Layer 6: Transient Hero Action / Melt / Puff FX
     if (boardFx) {
       if (boardFx.kind === 'MELT') {
-        // Flame cone bridging from Tigey to target tile + melt sparkle burst
         var fxMidX = ((boardFx.fromCol + boardFx.col) / 2) * 100;
         var fxMidY = ((boardFx.fromRow + boardFx.row) / 2) * 100;
-        parts.push('<g transform="translate(' + fxMidX + ',' + fxMidY + ')">' + Art.getFlameBreathSvg(boardFx.dir) + '</g>');
+        parts.push('<g transform="translate(' + fxMidX + ',' + fxMidY + ')">' + Art.getHeroActionFxSvg(heroId, boardFx.dir) + '</g>');
         parts.push('<g transform="translate(' + (boardFx.col * 100) + ',' + (boardFx.row * 100) + ')">' + Art.getMeltFxSvg(boardFx.theme) + '</g>');
+      } else if (boardFx.kind === 'FLY_ONTO') {
+        parts.push('<g transform="translate(' + (boardFx.col * 100) + ',' + (boardFx.row * 100) + ')">' + Art.getHeroActionFxSvg('owl', boardFx.dir) + '</g>');
       } else if (boardFx.kind === 'PUFF') {
         var puffCol = Math.max(0, Math.min(cols - 1, (boardFx.fromCol + boardFx.col) / 2));
         var puffRow = Math.max(0, Math.min(rows - 1, (boardFx.fromRow + boardFx.row) / 2));
@@ -581,25 +649,106 @@
 
     parts.push('</svg>');
     dom.boardSvgWrap.innerHTML = parts.join('');
-    sizeBoardContainer(dom.boardStage, dom.boardSvgWrap, rows, cols);
+    sizeBoardContainer(dom.boardStage, dom.boardSvgWrap, rows, cols, false);
 
     if (animateMove && slideFrom && !data.settings.reducedMotion) {
       var fromX = slideFrom.col * 100;
       var fromY = slideFrom.row * 100;
       var toX = simState.col * 100;
       var toY = simState.row * 100;
+      // Keep arc gentle on row 0 so sprite never clips top of SVG viewBox
+      var baseArc = slideFrom.highArc ? 20 : 12;
+      var arcH = (simState.row === 0 && slideFrom.row === 0) ? Math.min(10, baseArc) : baseArc;
       slideFrom = null;
-      animateTigeySlide(fromX, fromY, toX, toY);
+      animateTigeySlide(fromX, fromY, toX, toY, arcH);
     } else {
       slideFrom = null;
     }
+
+    if (pendingActionAnim && !data.settings.reducedMotion) {
+      var actAnim = pendingActionAnim;
+      pendingActionAnim = null;
+      animateHeroSvgAction(actAnim.kind, actAnim.dir);
+    } else {
+      pendingActionAnim = null;
+    }
   }
 
-  function animateTigeySlide(fromX, fromY, toX, toY) {
+  /* Pure SVG transform attribute animation — 100% immune to iOS 10.3.4 CSS transform-origin bugs! */
+  function animateHeroSvgAction(kind, dir) {
+    if (actionAnimRaf !== null) {
+      cancelAnimationFrame(actionAnimRaf);
+      actionAnimRaf = null;
+    }
+    var delta = Engine.DIR_DELTA[dir] || [0, 1];
+    var dySign = delta[0];
+    var dxSign = delta[1];
+    var dur = (kind === 'ROLL') ? 460 : (kind === 'WHIRL' ? 420 : 380);
+    var t0 = Date.now();
+
+    function frame() {
+      var el = document.getElementById('tigey-inner');
+      if (!el) {
+        actionAnimRaf = null;
+        return;
+      }
+      var p = (Date.now() - t0) / dur;
+      if (p >= 1) {
+        el.removeAttribute('transform');
+        actionAnimRaf = null;
+        return;
+      }
+      var tx = 0, ty = 0, deg = 0, sx = 1, sy = 1;
+      if (kind === 'ROLL') {
+        // Hedgehog curls into spiky ball, rolls 44 units toward obstacle spinning 360->720 deg, bounces back!
+        var thrust = Math.sin(p * Math.PI);
+        tx = dxSign * 44 * thrust;
+        ty = dySign * 44 * thrust;
+        deg = (dxSign < 0 ? -1 : 1) * (p * 720);
+        sx = 0.94; sy = 0.94;
+      } else if (kind === 'WHIRL') {
+        // Fox spins 360 deg around local center (50, 50)
+        deg = p * 360;
+        var sc = 1 + Math.sin(p * Math.PI) * 0.08;
+        sx = sc; sy = sc;
+      } else if (kind === 'LUNGE') {
+        // Snappy lunge toward target (Tigey fire puff, Leopard swipe, Seal splash, Squirrel toss)
+        var push = Math.sin(p * Math.PI);
+        tx = dxSign * 16 * push;
+        ty = dySign * 16 * push;
+        sx = 1 + 0.06 * push;
+        sy = 1 - 0.04 * push;
+      } else if (kind === 'BONK') {
+        // Comic bonk nudge + gentle wobble around local center (50, 50)
+        if (p < 0.35) {
+          var b = p / 0.35;
+          tx = dxSign * 16 * b;
+          ty = dySign * 16 * b;
+          deg = (dxSign >= 0 ? 5 : -5) * b;
+        } else {
+          var r = (p - 0.35) / 0.65;
+          var damp = (1 - r);
+          tx = -dxSign * 7 * Math.sin(r * Math.PI * 2) * damp;
+          ty = -dySign * 7 * Math.sin(r * Math.PI * 2) * damp;
+          deg = Math.sin(r * Math.PI * 3) * 8 * damp;
+        }
+      }
+      el.setAttribute(
+        'transform',
+        'translate(' + (50 + tx).toFixed(1) + ',' + (50 + ty).toFixed(1) + ') rotate(' + deg.toFixed(1) + ') scale(' + sx.toFixed(3) + ',' + sy.toFixed(3) + ') translate(-50,-50)'
+      );
+      actionAnimRaf = requestAnimationFrame(frame);
+    }
+
+    actionAnimRaf = requestAnimationFrame(frame);
+  }
+
+  function animateTigeySlide(fromX, fromY, toX, toY, arcHeight) {
     cancelMoveSlide();
     var mover = document.getElementById('tigey-mover');
     if (!mover) return;
-    var dur = Math.min(320, Math.floor(getStepDurationMs() * 0.56));
+    var dur = Math.min(340, Math.floor(getStepDurationMs() * 0.58));
+    var lift = arcHeight || 14;
     var t0 = Date.now();
 
     function frame() {
@@ -614,10 +763,9 @@
         moveSlideRaf = null;
         return;
       }
-      // Smooth ease-out cubic + cheerful parabolic hop arc
       var ease = 1 - Math.pow(1 - p, 3);
       var cx = fromX + (toX - fromX) * ease;
-      var cy = fromY + (toY - fromY) * ease - Math.sin(p * Math.PI) * 14;
+      var cy = fromY + (toY - fromY) * ease - Math.sin(p * Math.PI) * lift;
       el.setAttribute('transform', 'translate(' + cx.toFixed(1) + ',' + cy.toFixed(1) + ')');
       moveSlideRaf = requestAnimationFrame(frame);
     }
@@ -627,6 +775,9 @@
 
   function renderPalette() {
     var fireVisible = isFireAllowedInPalette();
+    var heroInfo = getActiveHeroInfo();
+    dom.palBtns.FIRE.innerHTML = Art.getHeroActionIconSvg(heroInfo.id);
+    dom.palBtns.FIRE.setAttribute('aria-label', heroInfo.actionLabel || 'Action');
     // Only pulse a palette button when prefix is VALID (so we never pulse a disabled button on a full mistakened queue)
     var hintCmd = (hintTier >= 2 && activeHint && activeHint.status === 'VALID_PREFIX' && activeHint.nextCmd)
       ? activeHint.nextCmd : null;
@@ -651,7 +802,8 @@
   }
 
   function renderTray() {
-    var fireDirs = Engine.computeQueueFireDirections(currentLevel, queue);
+    var heroId = getActiveHeroId();
+    var fireDirs = Engine.computeQueueFireDirections(currentLevel, queue, getActiveHeroMode());
     var divergeSlot = (hintTier >= 1 && activeHint && activeHint.status === 'MISTAKE') ? activeHint.divergingSlot : -1;
     var html = [];
 
@@ -668,12 +820,13 @@
         if (i === divergeSlot) slotClasses.push('hint-diverge');
         if (i === editingSlotIndex) slotClasses.push('selected-edit');
 
-        inner += '<span class="tray-slot-icon">' + Art.getCommandIconSvg(item.cmd) + '</span>';
+        var slotIcon = item.cmd === 'FIRE' ? Art.getHeroActionIconSvg(heroId) : Art.getCommandIconSvg(item.cmd);
+        inner += '<span class="tray-slot-icon">' + slotIcon + '</span>';
 
-        // Queue preview facing arrow badge on FIRE cards
+        // Queue preview facing arrow badge on hero action cards
         if (item.cmd === 'FIRE') {
           var fDir = fireDirs[i] || currentLevel.initialFacing;
-          inner += '<span class="fire-dir-badge" aria-label="Fire ' + fDir + '">' + Art.getCommandIconSvg(fDir, '#D9480F') + '</span>';
+          inner += '<span class="fire-dir-badge" aria-label="Action ' + fDir + '">' + Art.getCommandIconSvg(fDir, '#D9480F') + '</span>';
         }
 
         // Repeat badge
@@ -818,13 +971,15 @@
     var cmds = fireAllowed ? ['LEFT', 'UP', 'DOWN', 'RIGHT', 'FIRE'] : ['LEFT', 'UP', 'DOWN', 'RIGHT'];
     var suggestedCmd = (hintTier >= 1 && activeHint && activeHint.status === 'MISTAKE' &&
       activeHint.divergingSlot === slotIdx && activeHint.nextCmd) ? activeHint.nextCmd : null;
+    var heroId = getActiveHeroId();
     var replaceHtml = [];
     for (var i = 0; i < cmds.length; i++) {
       var c = cmds[i];
       var pCls = 'pop-btn cmd-' + c + (suggestedCmd === c ? ' hint-target' : '');
+      var pIcon = (c === 'FIRE') ? Art.getHeroActionIconSvg(heroId) : Art.getCommandIconSvg(c);
       replaceHtml.push(
         '<button type="button" class="' + pCls + '" data-pop-replace="' + c + '" aria-label="Change to ' + c + '">' +
-          Art.getCommandIconSvg(c) +
+          pIcon +
         '</button>'
       );
     }
@@ -996,18 +1151,27 @@
     executeSingleStep(step);
   }
 
+  function getActionAnimKind(heroId) {
+    if (heroId === 'hedgehog') return 'ROLL';
+    if (heroId === 'fox') return 'WHIRL';
+    return 'LUNGE';
+  }
+
   function executeSingleStep(step) {
+    var heroId = getActiveHeroId();
+    var heroMode = getActiveHeroMode();
     activeSlotIndex = step.slotIndex;
     activeRepeatText = step.repeatTotal > 1 ? (step.repeatIndex + '/' + step.repeatTotal) : '';
     bonkedSlotIndex = -1;
     boardFx = null;
     wobbleObsIdx = -1;
+    pendingActionAnim = null;
 
-    var res = Engine.simulateStep(currentLevel, simState, step.cmd);
+    var res = Engine.simulateStep(currentLevel, simState, step.cmd, heroMode);
     simState = res.state;
 
     if (res.event === 'MOVE') {
-      slideFrom = { row: res.fromRow, col: res.fromCol };
+      slideFrom = { row: res.fromRow, col: res.fromCol, highArc: false };
       tigeyMood = 'normal';
       tigeyAnim = 'idle';
       AudioFX.playStep(res.dir);
@@ -1017,8 +1181,68 @@
       return 'MOVE';
     }
 
+    if (res.event === 'FLY_MOVE') {
+      cancelFxClearTimer();
+      slideFrom = { row: res.fromRow, col: res.fromCol, highArc: true };
+      tigeyMood = 'fire';
+      tigeyAnim = '';
+      AudioFX.playHeroAction(heroId, false, currentLevel.theme);
+      renderPlayBoard(true);
+      renderTray();
+      renderActionButtons();
+      if (!isRunning) {
+        fxClearTimer = setTimeout(function () {
+          fxClearTimer = null;
+          if (!isRunning && simState && !simState.won && !simState.bonked) {
+            tigeyMood = 'normal';
+            tigeyAnim = 'idle';
+            renderPlayBoard(false);
+          }
+        }, 480);
+      }
+      return 'FLY_MOVE';
+    }
+
+    if (res.event === 'FLY_ONTO') {
+      cancelFxClearTimer();
+      slideFrom = { row: res.fromRow, col: res.fromCol, highArc: true };
+      tigeyMood = 'fire';
+      tigeyAnim = '';
+      boardFx = {
+        kind: 'FLY_ONTO',
+        fromRow: res.fromRow,
+        fromCol: res.fromCol,
+        row: res.targetRow,
+        col: res.targetCol,
+        dir: res.dir,
+        theme: currentLevel.theme
+      };
+      var flyBit = (res.obstacleIndex !== undefined) ? (1 << res.obstacleIndex) : 0;
+      if (flyBit && (levelMeltedEverMask & flyBit) === 0) {
+        levelMeltedEverMask |= flyBit;
+        data.progress.obstaclesMelted = (data.progress.obstaclesMelted || 0) + 1;
+        Store.save(data);
+      }
+      AudioFX.playHeroAction(heroId, true, currentLevel.theme);
+      renderPlayBoard(true);
+      renderTray();
+      renderActionButtons();
+      if (!isRunning) {
+        fxClearTimer = setTimeout(function () {
+          fxClearTimer = null;
+          if (!isRunning && simState && !simState.won && !simState.bonked) {
+            tigeyMood = 'normal';
+            tigeyAnim = 'idle';
+            boardFx = null;
+            renderPlayBoard(false);
+          }
+        }, 480);
+      }
+      return 'FLY_ONTO';
+    }
+
     if (res.event === 'WIN') {
-      slideFrom = { row: res.fromRow, col: res.fromCol };
+      slideFrom = { row: res.fromRow, col: res.fromCol, highArc: !!res.isFly };
       tigeyMood = 'happy';
       tigeyAnim = 'dancing';
       AudioFX.playStep(res.dir);
@@ -1032,7 +1256,8 @@
     if (res.event === 'MELT') {
       cancelFxClearTimer();
       tigeyMood = 'fire';
-      tigeyAnim = 'breathing-fire';
+      tigeyAnim = '';
+      pendingActionAnim = { kind: getActionAnimKind(heroId), dir: res.dir };
       boardFx = {
         kind: 'MELT',
         fromRow: res.fromRow,
@@ -1048,7 +1273,7 @@
         data.progress.obstaclesMelted = (data.progress.obstaclesMelted || 0) + 1;
         Store.save(data);
       }
-      AudioFX.playMelt(currentLevel.theme);
+      AudioFX.playHeroAction(heroId, true, currentLevel.theme);
       renderPlayBoard(false);
       renderTray();
       renderActionButtons();
@@ -1061,7 +1286,7 @@
             boardFx = null;
             renderPlayBoard(false);
           }
-        }, 480);
+        }, 500);
       }
       return 'MELT';
     }
@@ -1069,7 +1294,8 @@
     if (res.event === 'PUFF') {
       cancelFxClearTimer();
       tigeyMood = 'fire';
-      tigeyAnim = 'breathing-fire';
+      tigeyAnim = '';
+      pendingActionAnim = { kind: getActionAnimKind(heroId), dir: res.dir };
       boardFx = {
         kind: 'PUFF',
         fromRow: res.fromRow,
@@ -1078,7 +1304,7 @@
         col: res.targetCol,
         dir: res.dir
       };
-      AudioFX.playPuff();
+      AudioFX.playHeroAction(heroId, false, currentLevel.theme);
       renderPlayBoard(false);
       renderTray();
       renderActionButtons();
@@ -1091,14 +1317,15 @@
             boardFx = null;
             renderPlayBoard(false);
           }
-        }, 480);
+        }, 500);
       }
       return 'PUFF';
     }
 
     if (res.event === 'BONK') {
       tigeyMood = 'bonk';
-      tigeyAnim = 'bonk-' + res.dir;
+      tigeyAnim = '';
+      pendingActionAnim = { kind: 'BONK', dir: res.dir };
       bonkedSlotIndex = step.slotIndex;
       if (res.bonkReason === 'FIREABLE' && res.obstacleIndex !== undefined) {
         wobbleObsIdx = res.obstacleIndex;
@@ -1175,9 +1402,11 @@
     dom.winStars.innerHTML = starsHtml;
 
     if (unlockedFriend) {
+      lastUnlockedFriendId = unlockedFriend.id;
       dom.winUnlockArt.innerHTML = Art.getFriendSvg(unlockedFriend.id, true);
       dom.winUnlock.className = 'win-unlock';
     } else {
+      lastUnlockedFriendId = null;
       dom.winUnlock.className = 'win-unlock hidden';
     }
 
@@ -1200,7 +1429,7 @@
     autoResetBeforeEdit();
     closeCardPopover();
 
-    activeHint = Engine.computeHint(currentLevel, queue);
+    activeHint = Engine.computeHint(currentLevel, queue, getActiveHeroMode());
     if (activeHint.status === 'READY_TO_PLAY') {
       hintTier = 1;
     } else {
@@ -1219,7 +1448,48 @@
     activeHint = null;
   }
 
-  /* ================= FRIEND ALBUM ================= */
+  /* ================= FRIEND ALBUM & PLAYABLE HERO SWITCHING ================= */
+  function selectHero(heroId, startFreshMaze) {
+    AudioFX.unlock();
+    if (heroId !== 'tigey' && data.friends.unlocked.indexOf(heroId) === -1) return;
+
+    data.settings.activeHero = heroId;
+    Store.save(data);
+    AudioFX.playHeroSelect();
+    closeAlbumModal();
+
+    if ((startFreshMaze || (simState && simState.won)) && !isCustomPlay) {
+      loadNewAdventureLevel();
+      return;
+    }
+
+    if (mode === 'BUILDER') {
+      evaluateBuilderBoard();
+      renderTopBar();
+      renderBuilderAll();
+      updateViewportLayout();
+      return;
+    }
+
+    // Recompute optimal solution & hints for the newly chosen hero on current board
+    stopPlayback(true);
+    Confetti.stop();
+    hideWinOverlay();
+    if (currentLevel) {
+      Engine.recomputeSolutionForHero(currentLevel, getActiveHeroMode());
+      var slotCap = isCustomPlay ? 16 : 12;
+      maxSlots = Math.min(slotCap, Math.max(4, currentLevel.optimalLength + 2));
+      if (queue.length > maxSlots) {
+        queue = queue.slice(0, maxSlots);
+      }
+      resetTigeyToStart();
+      clearHintState();
+      closeCardPopover();
+    }
+    renderAll();
+    updateViewportLayout();
+  }
+
   function openAlbumModal() {
     AudioFX.unlock();
     closeCardPopover();
@@ -1235,23 +1505,44 @@
 
   function renderAlbumGrid() {
     var unlockedList = data.friends.unlocked || [];
+    var activeHero = getActiveHeroId();
     dom.albumProgressPill.textContent = unlockedList.length + ' / ' + Store.FRIENDS_CATALOG.length;
+
+    dom.btnSelectTigey.className = (activeHero === 'tigey') ? 'album-tigey-pill selected-hero' : 'album-tigey-pill';
 
     var html = [];
     for (var i = 0; i < Store.FRIENDS_CATALOG.length; i++) {
       var f = Store.FRIENDS_CATALOG[i];
       var unlocked = unlockedList.indexOf(f.id) !== -1;
+      var isSelected = unlocked && (activeHero === f.id);
+      var heroMeta = Store.getHeroInfo(f.id);
       var clueIconName = f.clueIcon === 'fire' ? 'streak' : (f.clueIcon === 'sparkle' ? 'sparkle' : (f.clueIcon === 'rainbow' ? 'rainbow_mini' : 'star'));
-      var clueHtml = unlocked
-        ? Art.getIconSvg('star') + '<span>✓</span>'
-        : Art.getIconSvg(clueIconName) + '<span>×' + f.clueCount + '</span>';
+      var clueHtml = isSelected
+        ? Art.getIconSvg('check') + '<span>★</span>'
+        : (unlocked
+            ? Art.getIconSvg('play')
+            : Art.getIconSvg(clueIconName) + '<span>×' + f.clueCount + '</span>');
 
-      html.push(
-        '<div class="album-card ' + (unlocked ? 'unlocked' : 'locked') + '" data-friend-id="' + f.id + '" aria-label="' + f.name + '">' +
-          '<div class="album-art">' + Art.getFriendSvg(f.id, unlocked) + '</div>' +
-          '<div class="album-clue">' + clueHtml + '</div>' +
-        '</div>'
-      );
+      var powerBadge = unlocked
+        ? '<span class="album-power-badge power-bg-' + f.id + '">' + Art.getHeroActionIconSvg(f.id) + '</span>'
+        : '';
+
+      if (unlocked) {
+        html.push(
+          '<button type="button" class="album-card unlocked' + (isSelected ? ' selected-hero' : '') + '" data-friend-id="' + f.id + '" data-select-hero="' + f.id + '" aria-label="Play as ' + f.name + '">' +
+            powerBadge +
+            '<span class="album-art">' + Art.getFriendSvg(f.id, true) + '</span>' +
+            '<span class="album-clue">' + clueHtml + '</span>' +
+          '</button>'
+        );
+      } else {
+        html.push(
+          '<div class="album-card locked" data-friend-id="' + f.id + '" aria-label="' + f.name + ' (Locked)">' +
+            '<div class="album-art">' + Art.getFriendSvg(f.id, false) + '</div>' +
+            '<div class="album-clue">' + clueHtml + '</div>' +
+          '</div>'
+        );
+      }
     }
     dom.albumGrid.innerHTML = html.join('');
   }
@@ -1307,7 +1598,7 @@
 
   function evaluateBuilderBoard() {
     var theme = pickTheme();
-    builderEval = Engine.createLevelFromGrid(builderGrid, builderStart, builderGoal, builderFacing, theme);
+    builderEval = Engine.createLevelFromGrid(builderGrid, builderStart, builderGoal, builderFacing, theme, getActiveHeroMode());
   }
 
   function renderBuilderAll() {
@@ -1345,7 +1636,7 @@
         }
 
         if (r === builderStart.row && c === builderStart.col) {
-          parts.push('<g transform="translate(' + tx + ',' + ty + ')">' + Art.getTigeySvg(builderFacing, 'normal') + '</g>');
+          parts.push('<g transform="translate(' + tx + ',' + ty + ')">' + Art.getHeroSvg(getActiveHeroId(), builderFacing, 'normal') + '</g>');
         }
         parts.push('</g>');
       }
@@ -1353,7 +1644,7 @@
 
     parts.push('</svg>');
     dom.builderSvgWrap.innerHTML = parts.join('');
-    sizeBoardContainer(dom.builderStage, dom.builderSvgWrap, rows, cols);
+    sizeBoardContainer(dom.builderStage, dom.builderSvgWrap, rows, cols, true);
   }
 
   function renderBuilderControls() {
@@ -1379,7 +1670,8 @@
       }
     }
 
-    // Sync fireable painter tool icon with active obstacle theme
+    // Sync painter start & fireable tool icons with active hero & theme
+    $('tool-START').innerHTML = '<svg viewBox="0 0 100 100">' + Art.getHeroSvg(getActiveHeroId(), 'RIGHT', 'normal') + '</svg>';
     var activeTheme = builderEval ? builderEval.theme : pickTheme();
     $('tool-FIREABLE').innerHTML = '<svg viewBox="0 0 100 100">' + Art.getObstacleSvg(activeTheme) + '</svg>';
 
@@ -1696,9 +1988,26 @@
       enterBuilderMode();
     }, false);
 
-    // Header buttons
+    // Header buttons & hero switching
+    dom.brandBadge.addEventListener('click', openAlbumModal, false);
     dom.btnAlbum.addEventListener('click', openAlbumModal, false);
     dom.btnCloseAlbum.addEventListener('click', closeAlbumModal, false);
+    dom.btnSelectTigey.addEventListener('click', function () {
+      selectHero('tigey', false);
+    }, false);
+    dom.albumGrid.addEventListener('click', function (ev) {
+      var target = ev.target;
+      while (target && target !== dom.albumGrid && !target.getAttribute('data-select-hero')) {
+        target = target.parentNode;
+      }
+      if (!target || target === dom.albumGrid) return;
+      selectHero(target.getAttribute('data-select-hero'), false);
+    }, false);
+    dom.winUnlock.addEventListener('click', function () {
+      if (lastUnlockedFriendId) {
+        selectHero(lastUnlockedFriendId, true);
+      }
+    }, false);
     dom.albumModal.addEventListener('click', function (ev) {
       if (ev.target === dom.albumModal) closeAlbumModal();
     }, false);

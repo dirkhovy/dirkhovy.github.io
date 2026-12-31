@@ -202,6 +202,82 @@
     playTone(540, 0.08, 'triangle', 0.11, 0, 620);
   }
 
+  function playHeroAction(heroId, didClear, theme) {
+    if (!heroId || heroId === 'tigey') {
+      if (didClear) playMelt(theme);
+      else playPuff();
+      return;
+    }
+    if (heroId === 'hedgehog') {
+      // Zippy roll + bump-crush boing
+      playTone(280, 0.14, 'triangle', 0.14, 0, 520);
+      if (didClear) {
+        playNoise(0.18, 1200, 'bandpass', 0.15, 0.12);
+        playTone(190, 0.14, 'triangle', 0.18, 0.13, 340);
+        playTone(740, 0.16, 'sine', 0.1, 0.2, 1046.5);
+      } else {
+        playTone(300, 0.1, 'sine', 0.08, 0.1, 220);
+      }
+      return;
+    }
+    if (heroId === 'owl') {
+      // Feathery wing flutter + graceful rising swoop chime
+      playNoise(0.18, 1800, 'bandpass', 0.09, 0);
+      playTone(587.33, 0.14, 'sine', 0.13, 0.02, 880);
+      if (didClear) {
+        playTone(880, 0.18, 'triangle', 0.11, 0.1, 1318.5);
+      }
+      return;
+    }
+    if (heroId === 'leopard') {
+      // Snappy pounce-swipe + emerald sparkle
+      playNoise(0.15, 2400, 'highpass', 0.11, 0);
+      playTone(720, 0.12, 'triangle', 0.14, 0, 460);
+      if (didClear) {
+        playTone(880, 0.16, 'sine', 0.11, 0.09, 1174.66);
+      }
+      return;
+    }
+    if (heroId === 'seal') {
+      // Bubbly flipper splash!
+      playNoise(0.24, 950, 'bandpass', 0.14, 0);
+      playTone(340, 0.12, 'sine', 0.14, 0.02, 620);
+      if (didClear) {
+        playTone(520, 0.14, 'sine', 0.12, 0.1, 880);
+        playTone(780, 0.15, 'sine', 0.09, 0.16, 1120);
+      }
+      return;
+    }
+    if (heroId === 'fox') {
+      // Airy tail-whirl gust!
+      playNoise(0.26, 1400, 'bandpass', 0.13, 0);
+      playTone(440, 0.18, 'sine', 0.11, 0, 784);
+      if (didClear) {
+        playTone(659.25, 0.16, 'triangle', 0.1, 0.12, 987.77);
+      }
+      return;
+    }
+    if (heroId === 'squirrel') {
+      // Bouncy acorn toss & pop!
+      playTone(520, 0.09, 'triangle', 0.15, 0, 860);
+      if (didClear) {
+        playTone(680, 0.1, 'sine', 0.15, 0.1, 360);
+        playTone(987.77, 0.16, 'sine', 0.11, 0.16, 1318.5);
+      } else {
+        playTone(420, 0.1, 'sine', 0.09, 0.08, 300);
+      }
+      return;
+    }
+    if (didClear) playMelt(theme);
+    else playPuff();
+  }
+
+  function playHeroSelect() {
+    playTone(523.25, 0.12, 'triangle', 0.13, 0);
+    playTone(659.25, 0.14, 'triangle', 0.13, 0.07);
+    playTone(783.99, 0.2, 'sine', 0.12, 0.14);
+  }
+
   root.TigeyAudio = {
     unlock: unlock,
     setMuted: setMuted,
@@ -211,6 +287,8 @@
     playFireWhoosh: playFireWhoosh,
     playMelt: playMelt,
     playPuff: playPuff,
+    playHeroAction: playHeroAction,
+    playHeroSelect: playHeroSelect,
     playBonk: playBonk,
     playWin: playWin,
     playUnlock: playUnlock,
